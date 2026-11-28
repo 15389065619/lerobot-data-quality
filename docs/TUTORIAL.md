@@ -85,10 +85,15 @@ G:\Lerobot\
 │   ├── tuning.py              # 学习笔记：从人工复核提炼阈值建议
 │   ├── card.py                # 简历生成器：报告浓缩成数据集卡片
 │   └── parallel.py            # 并发调度器：多进程执行与结果归并
-├── src/lerobot_data_quality/  # 可选上游适配器：ROS Bag / 动捕 CSV → 标准格式
-├── tools/                     # 周边工具：演示脏数据、网页 Dashboard、效果分析
+├── adapters/                  # 可选上游适配器：ROS Bag / 动捕 CSV → 标准格式
+├── verticals/gait_unit/       # 光捕第二产线（与主线零依赖）
+├── ui/                        # 网页 Dashboard
+├── evaluation/                # A/B 实验、DiD 复算、论文图表（含 kaggle_ab/）
+├── artifacts/                 # 运行产物归档（outputs_*/exports_*，已 gitignore）
+├── tools/                     # 周边工具：演示脏数据、数据盘点、效果分析
 ├── config/default.yaml        # 默认配置文件（与 config.py 内置默认一一对应）
-└── tests/                     # 300 个自动化测试
+├── LICENSE                    # MIT 许可证
+└── tests/                     # 439 个自动化测试
 ```
 
 ### 1.4 产出目录树（运行后生成）

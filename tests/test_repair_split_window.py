@@ -31,9 +31,11 @@ class _StubDataset:
     fps = FPS
     video_features = [CAM]
 
-    def __init__(self, segments: pd.DataFrame, frame_index: dict[int, np.ndarray]):
+    def __init__(self, segments: pd.DataFrame, frame_index: dict[int, np.ndarray],
+                 num_frames: int | None = None):
         self._segments = segments
         self._frame_index = frame_index
+        self.num_frames = num_frames  # None 时 policy 退化为按已质检帧数求和
         self.frames = pd.DataFrame({"episode_index": [0]})  # 非空即可
 
     def episode_segments(self, episode_index: int) -> pd.DataFrame:
@@ -137,6 +139,62 @@ def test_window_repair_narrows_to_real_frame_count():
     assert decision.repair == "window"
     assert abs(decision.window_plan[CAM]["to"] - 20 / FPS) < 1e-9
     assert "收窄" in decision.recommended_action
+
+
+def _validation_multi(results: list[EpisodeResult],
+                      config: dict | None = None) -> ValidationResult:
+    return ValidationResult(
+        total_episodes=len(results),
+        results={res.episode_index: res for res in results},
+        config=config or load_config(robot_type="test_robot"),
+        fps=FPS,
+        dataset_root="",
+    )
+
+
+def test_scale_policy_drops_structural_repairs_above_frame_threshold():
+    """数据集总帧数超过 scale_policy 阈值时，结构错位从 repair 降级为 drop。
+
+    split（meta 多段）与 window（视频窗口收窄）都属于「可修但修复成本随规模上涨」
+    的结构问题：小数据集保多样性优先 repair，超大数据集按配置直接剔除。
+    """
+    segments = _meta_rows([
+        {"episode_index": 1, "length": 15, "from": 0.0, "to": 0.5},
+        {"episode_index": 1, "length": 15, "from": 10.0, "to": 10.5},
+        {"episode_index": 5, "length": 20, "from": 0.0, "to": 50 / FPS},
+    ])
+    frames = {1: np.concatenate([np.arange(15), np.arange(15)]), 5: np.arange(20)}
+    res_split = EpisodeResult(1, 30, reasons=[
+        "timestamp_not_monotonic", "frame_index_gap", "meta_index_inconsistent",
+        "video_span_mismatch", "frame_mismatch",
+    ])
+    res_window = EpisodeResult(5, 20, reasons=["video_span_mismatch", "frame_mismatch"])
+    # 补 3 个健康集，避免两条规则 100% 命中触发「系统性误判」熔断（会把 drop 降级复核）
+    healthy = [EpisodeResult(ep, 10) for ep in (2, 3, 4)]
+    validation = _validation_multi([res_split, res_window, *healthy])
+
+    # 超过阈值 → split / window 都降级为 drop，且保留可修复说明便于追溯
+    large = _StubDataset(segments, frames, num_frames=2_000_000)
+    decisions = decide(validation, dataset=large)
+    assert decisions[1].disposition == "drop"
+    assert decisions[5].disposition == "drop"
+    assert decisions[1].split_plan is None
+    assert "scale_policy" in decisions[1].recommended_action
+    assert "原可自动修复" in decisions[1].note
+
+    # 未超过阈值 → 保持原有 repair 策略
+    small = _StubDataset(segments, frames, num_frames=999_999)
+    decisions = decide(validation, dataset=small)
+    assert decisions[1].disposition == "repair" and decisions[1].repair == "split"
+    assert decisions[5].disposition == "repair" and decisions[5].repair == "window"
+
+    # 显式关闭策略 → 大数据集也保持 repair
+    cfg = load_config(robot_type="test_robot")
+    cfg["defaults"]["scale_policy"] = {**cfg["defaults"]["scale_policy"], "enable": False}
+    decisions = decide(_validation_multi([res_split, res_window, *healthy], config=cfg),
+                       dataset=large)
+    assert decisions[1].disposition == "repair"
+    assert decisions[5].disposition == "repair"
 
 
 def test_soft_rules_never_auto_drop():

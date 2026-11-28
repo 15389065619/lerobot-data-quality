@@ -175,6 +175,15 @@ defaults:
     max_ratio: 0.25
   streaming:                    # 流式模式：推导 action 阈值的采样 episode 数
     action_sample_episodes: 200
+  # ===== 数据规模策略 =====
+  # 结构错位（多段拆分 / 视频窗口收窄 / 时间轴与索引重建）在小数据集上优先 repair
+  # 以保住多样性；数据集总帧数超过阈值后，修复算力成本高且易引入新错，改为 drop。
+  # enable=false 或总帧数未知时，保持既有的 repair 行为。
+  scale_policy:
+    enable: true
+    min_frames_threshold: 1000000   # 触发大数据量策略的总帧数阈值
+    action_on_large: drop           # 超过阈值：repair | drop | review
+    action_on_small: repair         # 未超过阈值：repair | drop | review
 
 # ------------------------------------------------------------------------------
 # 按机器人型号覆盖（键路径与 defaults 相同，深合并；示例取消注释即可用）

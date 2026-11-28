@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from .baseline import fingerprint
+from .config import scale_action_for
 from .loader import LeRobotDatasetView
 from .validator import RULE_MAP, EpisodeResult, ValidationResult
 
@@ -107,17 +108,27 @@ def decide(
     on_review: str = "keep",
     overrides: dict[int, dict[str, Any]] | None = None,
     dataset: LeRobotDatasetView | None = None,
+    scale_action: str | None = None,
 ) -> dict[int, Decision]:
     """按严重度 + 可修性给出处置建议，再套用人工复核结果。
 
     dataset 用于读取 meta 原始多行（同集多段 take）与真实帧号分布；
     不传时退化为逐集判定，无法生成 split/window 修复计划。
+
+    scale_action 为空时按 defaults.scale_policy 与数据集总帧数自动解析：
+    小数据集保持「结构错位优先修复」，超大数据集可按配置改为剔除/复核。
     """
     if on_review not in {"keep", "drop"}:
         raise ValueError(f"on_review 只能是 keep/drop，收到 {on_review}")
+    if scale_action is None:
+        total_frames = getattr(dataset, "num_frames", None)
+        if not isinstance(total_frames, int):
+            # 轻量视图/测试桩没有 num_frames 时，退化为已质检 episode 的帧数之和
+            total_frames = sum(res.frame_count for res in validation.results.values())
+        scale_action = scale_action_for(validation.config, total_frames)
     decisions: dict[int, Decision] = {}
     for ep, res in validation.results.items():
-        decisions[ep] = _decide_one(res, validation, on_review, dataset)
+        decisions[ep] = _decide_one(res, validation, on_review, dataset, scale_action)
 
     # 熔断：一条规则命中近乎全部 episode 时，绝大多数情况是元数据/定位问题而非数据
     # 真的全坏（behavior1k 实测：meta 用全局 episode ID，导致视频与任务定位全部落空，
@@ -164,11 +175,40 @@ def _nan_all_trimmable(res: EpisodeResult) -> bool:
     return True
 
 
+def _structural_decision(
+    res: EpisodeResult,
+    severity: str,
+    action: str,
+    *,
+    scale_action: str | None,
+    repair: str | None = None,
+    split_plan: list[dict[str, Any]] | None = None,
+    window_plan: dict[str, dict[str, float]] | None = None,
+) -> Decision:
+    """结构类问题（多段拆分/窗口收窄/时间轴与索引重建）的处置。
+
+    默认 repair；当 scale_policy 判定数据集规模超过阈值时，按策略改为 drop/review。
+    边界 NaN 裁剪不走这里：那是内容级坏帧，裁剪成本不随数据量增长。
+    """
+    if scale_action in {"drop", "review"}:
+        label = "剔除" if scale_action == "drop" else "人工复核后决定"
+        return Decision(
+            res.episode_index, scale_action, severity, list(res.reasons),
+            f"{label}（scale_policy：数据量超过阈值，结构错位不再自动修复）",
+            note=f"原可自动修复：{action}",
+        )
+    return Decision(
+        res.episode_index, "repair", severity, list(res.reasons), action,
+        repair=repair, split_plan=split_plan, window_plan=window_plan,
+    )
+
+
 def _decide_one(
     res: EpisodeResult,
     validation: ValidationResult,
     on_review: str,
     dataset: LeRobotDatasetView | None = None,
+    scale_action: str | None = None,
 ) -> Decision:
     severity = validation.severity_of(res)
     if not res.reasons:
@@ -193,27 +233,28 @@ def _decide_one(
         )
 
     # 3) 纯结构损坏：优先按 meta 分段拆分，其次收窄视频窗口，最后重建时间轴/索引。
-    #    这几条都不丢数据，绝不能和硬损坏一样整集剔除。
+    #    这几条都不丢数据，绝不能和硬损坏一样整集剔除。超大数据集上修复代价高，
+    #    scale_policy 可把它降级为剔除/复核。
     if dataset is not None:
         split = _split_plan(res, dataset)
         if split:
-            return Decision(
-                res.episode_index, "repair", severity, list(res.reasons),
-                f"按 meta 拆分为 {len(split)} 段后保留",
-                repair="split", split_plan=split,
+            return _structural_decision(
+                res, severity, f"按 meta 拆分为 {len(split)} 段后保留",
+                scale_action=scale_action, repair="split", split_plan=split,
             )
         window = _window_plan(res, dataset)
         if window:
-            return Decision(
-                res.episode_index, "repair", severity, list(res.reasons),
-                "按真实帧数收窄视频窗口后保留",
-                repair="window", window_plan=window,
+            return _structural_decision(
+                res, severity, "按真实帧数收窄视频窗口后保留",
+                scale_action=scale_action, repair="window", window_plan=window,
             )
 
     if all(code in REPAIR_ACTIONS for code in res.reasons):
         repair = REPAIR_ACTIONS[res.reasons[0]]
         action = "用 frame_index/fps 重建时间轴" if repair == "timestamps" else "按真实行数重建 meta 索引"
-        return Decision(res.episode_index, "repair", severity, list(res.reasons), action, repair=repair)
+        return _structural_decision(
+            res, severity, action, scale_action=scale_action, repair=repair,
+        )
 
     # 4) info 级：仅记录，不影响可用性
     if severity == "info":
