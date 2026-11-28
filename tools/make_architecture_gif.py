@@ -22,7 +22,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 LOG = logging.getLogger(__name__)
 
-# 每个节点 = (标题, 副标题)。顺序即数据流方向（与 ARCHITECTURE.md / main.py 一致）
+# 每个节点 = (标题, 副标题)。顺序即数据流方向（与 docs/ARCHITECTURE.md / main.py 一致）
 STAGES: list[tuple[str, str]] = [
     ("输入", "LeRobot v3\n数据集"),
     ("① loader", "容错加载\n坏文件跳过"),

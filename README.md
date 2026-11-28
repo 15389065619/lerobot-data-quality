@@ -70,7 +70,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | review | 机器判不了，交人工 | 过短的 episode、任务描述缺失 |
 | drop | 硬损坏 | 中段 NaN/Inf、黑屏、空转、重复采样、视频截断 |
 
-严重度与阈值可在 `config/default.yaml` 按 robot_type 覆盖；结构错位类的 repair / drop 另受 `scale_policy` 规模阈值控制。全部规则（episode 级 / 数据集级 / 点云）与判据见 [ARCHITECTURE.md §7](ARCHITECTURE.md)。
+严重度与阈值可在 `config/default.yaml` 按 robot_type 覆盖；结构错位类的 repair / drop 另受 `scale_policy` 规模阈值控制。全部规则（episode 级 / 数据集级 / 点云）与判据见 [docs/ARCHITECTURE.md §7](docs/ARCHITECTURE.md)。
 
 ## 实测摘要
 
@@ -124,8 +124,8 @@ CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%�
 | 文档 | 内容 |
 |---|---|
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | 三层讲解教程，从入门到实现 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 架构设计、权衡、编号对齐案例；§7 附全部规则与 Schema 契约 |
-| [SOURCE_WALKTHROUGH.md](SOURCE_WALKTHROUGH.md) | 按 main.py 执行顺序的逐模块源码走读 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计、权衡、编号对齐案例；§7 附全部规则与 Schema 契约 |
+| [docs/SOURCE_WALKTHROUGH.md](docs/SOURCE_WALKTHROUGH.md) | 按 main.py 执行顺序的逐模块源码走读 |
 | [docs/EVAL.md](docs/EVAL.md) | 全量实测记录、故障注入表、已知边界 |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | 与同生态质检工具的逐项对照与选型建议 |
 | [docs/POSTMORTEM.md](docs/POSTMORTEM.md) | 四次判定错误复盘（现象 → 证伪 → 修复 → 防回归） |

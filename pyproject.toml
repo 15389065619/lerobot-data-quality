@@ -33,7 +33,7 @@ rosbag = ["rosbags>=0.9"]        # 仅 ROS Bag 适配器（adapters.rosbag）需
 
 [project.urls]
 Homepage = "https://github.com/15389065619/lerobot-data-quality"
-Architecture = "https://github.com/15389065619/lerobot-data-quality/blob/main/ARCHITECTURE.md"
+Architecture = "https://github.com/15389065619/lerobot-data-quality/blob/main/docs/ARCHITECTURE.md"
 
 # console 入口：lerobot-data-quality = python main.py 的同义封装
 [project.scripts]
