@@ -1160,6 +1160,8 @@ bbox 对角线 ≈ 0 -> degenerate，提前返回
 重复点比例 / 离群比例 / 越界比例 / 颜色越界
 ```
 
+对应规则码 `pc_non_finite / pc_empty_or_sparse / pc_degenerate / pc_duplicate / pc_outliers / pc_out_of_bounds / pc_color_invalid / pc_temporal_jump`，登记于 `pipeline/pointcloud/types.py` 的 RULES 表（code/label/说明/修复动作四元组，`REPAIRABLE` 集合从表自动生成）。
+
 两个提前返回是有意的：点太少或几何退化时，后续比例统计没有意义（分母太小，任何噪声都是 100%）。
 
 `neighbor_counts()` 按行分块：

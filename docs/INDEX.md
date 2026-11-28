@@ -15,7 +15,8 @@
 | 复盘翻车史 | [POSTMORTEM.md](POSTMORTEM.md) | 四次「测试全绿但结论错了」的完整记录 |
 | 选型对比 | [COMPARISON.md](COMPARISON.md) | 与 LeRobot 官方工具链 / lerobot-doctor / DataDoctor 的对照 |
 | 查 A/B 实验结论与决策过程 | [项目知识库.md](项目知识库.md) §4 | Kaggle 实验完整档案（含预注册判读规则） |
-| 光捕 / gait_unit 专题 | [项目知识库.md](项目知识库.md) §8 | 两级 IR、三层 Tier、LAFAN1 校准 |
+| 点云模块拆解 | [SOURCE_WALKTHROUGH.md](SOURCE_WALKTHROUGH.md) §9 / [项目知识库.md](项目知识库.md) §13 | 只改点不改行、8 条规则、修复链与 hold-last-good 占位 |
+| 光捕 / gait_unit 专题 | [项目知识库.md](项目知识库.md) §8 + [SOURCE_WALKTHROUGH.md](SOURCE_WALKTHROUGH.md) §16 | 两级 IR、三层 Tier、LAFAN1 校准、FK 与诚实边界 |
 | 术语表 / 蒙圈自救 | [项目知识库.md](项目知识库.md) §5–6 | 三文件定位法、七条纪律、术语表 |
 | 跨领域方法论 | [CRAWLER_VS_ROBOT_CLEANING.md](CRAWLER_VS_ROBOT_CLEANING.md) | 爬虫清洗 vs 机器人清洗的差异与互相借鉴 |
 
