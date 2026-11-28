@@ -259,16 +259,40 @@ for ci in range(chunks):
 
 ### 3.7 `iter_frame_chunks`
 
-流式模式的分片迭代器：
+流式模式的分片迭代器，核心在 `pipeline/loader.py`：
 
 ```python
-for path in dataset.data_files:
-    table = pq.read_table(path, columns=wanted,
-                          filters=[("episode_index", "in", sorted(keep)])
-    yield table.to_pandas()
+for path in dataset.data_files:              # ① 一次只打开一个 parquet
+    file_wanted = wanted
+    if wanted is not None:
+        names = set(pq.ParquetFile(path).schema_arrow.names)  # ② 有的 v3 缺列，按文件真实 schema 过滤
+        file_wanted = [c for c in wanted if c in names]
+
+    if keep is not None:
+        table = pq.read_table(                         # ③ 列裁剪 + 行组谓词下推
+            path,
+            columns=file_wanted,
+            filters=[("episode_index", "in", sorted(keep))],   # 只取需要的 episode 行
+        )
+    else:
+        table = pq.read_table(path, columns=file_wanted)
+
+    df = table.to_pandas()                    # ④ 此刻内存里只有「这一个文件」的数据
+    df[SOURCE_COL] = str(path)
+    yield df                                  # ⑤ 交出去处理
+    # ⑥ 下一轮 path 时 df / table 被重新绑定，引用计数归零，内存立刻释放
 ```
 
-只读当前文件需要的列，内存峰值约等于单个 parquet 文件；`filters` 让 pyarrow 在 row group 级别裁剪，不把整文件解压进内存。
+逐行说明：
+
+- **①** `data_files` 是启动时枚举好的文件清单，循环本身不占内存。
+- **②** 先读 parquet 的 schema（几十 KB），把调用方要的列与实际存在的列求交集，避免「请求不存在的列」直接报错。
+- **③** 两个省内存的关键：`columns=` 只读需要的列（图像 / 点云列根本不读）；`filters=` 交给 pyarrow 做行组跳过，连解码都不做。老版本 pyarrow 不支持 filter 时会退化，但列裁剪仍然保留。
+- **④** 这里才把 Arrow 表转成 pandas，且只转当前文件。
+- **⑤** `yield` 是生成器：调用方处理完一块，控制权回到这里继续下一个文件，不会预先攒一个全量列表。
+- **⑥** 这是「数据在哪被丢掉」的最终答案：没有任何显式 `del`，靠的是**变量重绑定 + CPython 引用计数**。`df` 被下一轮赋值覆盖 → 旧 DataFrame 引用计数归零 → 立即回收。
+
+内存峰值约等于单个 parquet 文件；`filters` 让 pyarrow 在 row group 级别裁剪，不把整文件解压进内存。
 
 ### 3.8 schema 契约审计（schema.py）
 
@@ -327,6 +351,34 @@ return str(self.id_reconciliation.get("mode", "native")) != "ambiguous"
 
 为什么不报 error：此时 meta 里根本没有该 episode 的视频窗口，定位必然失败。把它判成"帧数不符/任务缺失"会让**整批数据被误删**；正确语义是"不可评估"。
 
+**对上之后：懒映射，不物理重排**。帧数据里的 `episode_index` 保持原值（0..199），只在访问 meta 时翻译：
+
+```python
+def meta_row(self, episode_index: int) -> pd.Series | None:
+    rows = self.episodes[self.episodes["episode_index"] == self.meta_episode_index(episode_index)]
+    return rows.iloc[0] if len(rows) else None
+```
+
+视频定位、任务文本、`frames_by_episode` 的反向索引都走同一个入口。好处：不复制、不重排、不改源文件，避免「清洗前先改一遍 ID」这种不可逆操作。
+
+**`--max_episodes` 时映射跟着裁剪**。选前 N 集是用数据侧 ID 选的，裁剪 meta 必须先把数据 ID 翻成 meta ID 再过滤，否则又会全落空：
+
+```python
+keep = set(all_eps[:max_episodes])                 # 数据侧 ID
+wanted_meta = {meta_id_map.get(k, k) for k in keep}
+episodes_meta = episodes_meta[episodes_meta["episode_index"].isin(wanted_meta)]
+meta_id_map = {k: v for k, v in meta_id_map.items() if k in keep}   # 同步收缩映射
+```
+
+**映射成功也要留痕**：`_annotate_reconciliation()` 给 `meta_episode_mismatch` 打上 `auto_reconciled=True` 和 `length_agreement` / `video_agreement`，避免读者把已处理的问题当成未处理的阻断项。
+
+**为什么阈值是 0.99 而不是 1.0**：`to_timestamp - from_timestamp` 是浮点秒数，乘 fps 再 `rint` 偶有 ±1 帧误差；0.99 允许约 1% 的舍入抖动，但 200 集里错 2 集以上就会掉到 0.99 以下，仍能拦住系统性错配。
+
+可能被追问的三问：
+
+- 「为什么不用 meta 的 length 反推顺序？」行数相同只能证明长度一致，不能证明顺序；必须叠加视频时间窗这个独立证据。
+- 「映射错了会怎样？」会静默错配任务和视频。所以判定用 `min`、要求 ≥0.99，且样例写进报告，可回溯。
+- 「为什么不在清洗时把 ID 改成一致？」清洗是下游动作，不该承担「修复元数据语义」的职责；改 ID 会破坏与上游标注系统的对应关系，属于不可逆变更。
 
 ### 3.10 meta 重复行冲突（`_meta_duplicate_conflicts`）
 
@@ -756,6 +808,38 @@ pass1_columns = [c for c in PASS1_COLUMNS
 Pass 2 直接复用内存模式的 `_validate_non_video`，保证规则和严重度完全一致；同时用 `_FieldStats` 累计 min/max/mean/NaN/Inf，产物字段与 reporter 内存版一致。
 
 与内存模式**唯一的语义差异**：action 阈值来自采样（默认前 200 个 episode）。样本足够大时 median/MAD 已稳定，且 `resolved_thresholds` 会记录 `basis=...`。
+
+**为什么内存峰值 ≈ 单个文件**。用 `--streaming` 跑 14 GB 数据时，常驻内存由三块组成：
+
+| 组成 | 量级 | 说明 |
+|---|---|---|
+| 当前 parquet 文件 | 一个文件大小 | 处理完即释放，不累积 |
+| 逐集聚合量 | episode 数 × 几十字节 | `counts`、`frames_by_episode`、`fingerprints` |
+| 采样数组 | 最多 200 集 | `streaming.action_sample_episodes` 限制 |
+
+Pass 1 的累加器「只记统计量、不留原始行」：
+
+```python
+counts: dict[int, int] = {}                    # 每集多少行——一个 int
+fingerprints: dict[str, int] = {}              # 重复检测——hash -> 首个 episode
+action_parts: dict[int, list[np.ndarray]] = {} # 只对采样的 200 集保留数组
+```
+
+Pass 2 同理，只存结论不存帧：`results[ep_index]` 存 `EpisodeResult`（原因、阈值、极值），不存 `ep_df`；视频探针也只排任务，不拿帧。
+
+**「数据到底在哪被丢掉」清单**：
+
+1. **列投影**：`columns=` 只读必需列，点云 / 图像列根本不进内存（最大的一刀）。
+2. **谓词下推**：`filters=[("episode_index","in",...)]` 让 pyarrow 跳过无关 row group。
+3. **逐文件分片**：`iter_frame_chunks` 一次只物化一个文件。
+4. **生成器**：`yield` 而非 `return list`，不预聚合。
+5. **变量重绑定**：上一块的 `df/table/chunk/ep_df` 引用计数归零，立即回收。
+6. **采样上限**：action 阈值与 stats 时效只采样前 200 集，不保留全量数组。
+7. **只留结论**：Pass 2 的 `results` 里是 `EpisodeResult`，不是原始帧。
+
+实测同一份 14 GB 数据：pandas 一次性读峰值 2,694 MB、duckdb 1,509 MB、本流水线流式读取 **732 MB**（见 [EVAL.md §8](EVAL.md)）。差距不是「少读了几列」，而是**峰值不随数据集总量增长**。
+
+**诚实边界**：v3 的 parquet 按写入 chunk 切分，通常单文件几十到几百 MB；如果上游把 14 GB 写进**一个** parquet，逐文件策略仍会吃满一个文件的内存。真正的兜底是 `ParquetFile.iter_batches(batch_size=...)`，点云路径就是这么做的（`pipeline/pointcloud/scanner.py`）。另外流式模式牺牲了「随机回看」能力：跨 episode 的全局统计只能靠 Pass 1 的聚合量，不能再随手 `groupby` 全表。
 
 ---
 
@@ -1296,7 +1380,7 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 
 ### 11.4 export_clean_dataset.py / 其他脚本
 
-- `export_clean_dataset.py`：把清洗产物导出成独立可分发数据集（重算 info/stats、必要时重建 splits）。
+- `export_clean_dataset.py`：读 `quality_report.json`，默认只物理剔除 `disposition == drop`（review/repair 原样保留，需显式 `--drop-review` / `--drop-repair` 才删），`episode_index` / `index` 从 0 连续重排，重算 info/stats、必要时重建 splits，校验视频与 stats 完整性后才算导出成功。
 - `precheck.py`：不跑完整 pipeline 的轻量预检（meta/文件数/体积），用于先判断数据集值不值得跑。
 - `tuning.py`：阈值调参辅助，基于历史报告分布给建议。
 - `generate_report.py`：把 `quality_report.json` 转成人类可读摘要。
@@ -1518,3 +1602,24 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 | 空间规则不进基准 | 四类注入缺陷不触碰接触语义 |
 
 ---
+
+## 17. 两张速查表
+
+| 你想讲 | 先打开的文件 | 一句话 |
+|---|---|---|
+| 入口与编排 | `main.py` | 参数 → 目录 → 增量快路径 → 八阶段流水线 |
+| 读数据 | `pipeline/loader.py` | 逐文件读、列裁剪、只建视频索引 |
+| 规则分发 | `pipeline/validator/__init__.py` | 先建上下文，再逐集顺序调规则 |
+| 流式 | `pipeline/validator/streaming.py` | 两遍扫描，只留聚合量与结论 |
+| 编号对齐 | `pipeline/loader.py: _reconcile_episode_ids` | 三重证据 + min ≥ 0.99，否则不猜 |
+| 处置 | `pipeline/policy.py` | keep/repair/review/drop + 单规则 95% / 整体 80% 熔断 |
+| 报告 | `pipeline/reporter.py` | 只汇总，不重算 |
+| 清洗 | `pipeline/cleaner/__init__.py` | 源只读，能修就修，修不了才删 |
+| 按报告导出 | `export_clean_dataset.py` | 默认只删 drop，ID 从 0 重排 |
+
+| 关键数字 | 值 |
+|---|---|
+| 流式内存峰值（14 GB 数据） | 732 MB（pandas 2,694 MB / duckdb 1,509 MB） |
+| 编号映射证据阈值 | `min(行数一致率, 视频窗一致率) ≥ 0.99` |
+| 系统性熔断阈值 | 单规则命中 ≥ 95% episode → 降级 review |
+| action 阈值采样上限 | 200 episode |
