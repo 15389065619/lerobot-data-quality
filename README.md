@@ -123,9 +123,12 @@ CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%�
 
 | 文档 | 内容 |
 |---|---|
+| [docs/INDEX.md](docs/INDEX.md) | 教学文档总导航：按目的路由 |
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | 三层讲解教程，从入门到实现 |
+| [docs/项目教学文档.md](docs/项目教学文档.md) | 使用手册（安装/参数/排错）、二次开发指南与面试话术底稿 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计、权衡、编号对齐案例；§7 附全部规则与 Schema 契约 |
 | [docs/SOURCE_WALKTHROUGH.md](docs/SOURCE_WALKTHROUGH.md) | 按 main.py 执行顺序的逐模块源码走读 |
+| [docs/项目知识库.md](docs/项目知识库.md) | 活文档：全局地图、A/B 决策档案、gait_unit 专题、术语表 |
 | [docs/EVAL.md](docs/EVAL.md) | 全量实测记录、故障注入表、已知边界 |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | 与同生态质检工具的逐项对照与选型建议 |
 | [docs/POSTMORTEM.md](docs/POSTMORTEM.md) | 四次判定错误复盘（现象 → 证伪 → 修复 → 防回归） |
