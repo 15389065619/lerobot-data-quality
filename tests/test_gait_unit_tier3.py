@@ -81,9 +81,7 @@ def test_tiny_urdf_fk_missing_channel_raises(tmp_path):
         fk_motion_clip(broken, spec)
 
 
-# --------------------------------------------------------------------------
 # 空间规则：手工构造的接触/腾空/滑步/穿透
-# --------------------------------------------------------------------------
 
 def _contact_fixture() -> "GaitClip":
     """双脚 clip：0-49 双脚触地（左脚 10-20 横滑=打滑），50-79 双脚腾空
@@ -137,9 +135,7 @@ def test_penetration_needs_explicit_ground():
     assert left and left[0]["n_frames"] == 5
 
 
-# --------------------------------------------------------------------------
 # 真实样本：G1 全身 FK + 跳高的接触/腾空
-# --------------------------------------------------------------------------
 
 @pytest.mark.skipif(not (REAL_SAMPLE.exists() and REAL_URDF.exists()),
                     reason="真实样本或 URDF 不在本机")

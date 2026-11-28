@@ -122,7 +122,7 @@ def load_skeleton(urdf_path: str | Path) -> SkeletonSpec:
             anchor_parents.append(link_to_anchor[link])
             origin = j.find("origin")
             if origin is not None:
-                # URDF 契约：xyz/rpy 是**空格分隔字符串**（非 x=/y=/z= 属性）
+                # URDF 契约：xyz/rpy 是「空格分隔字符串」（非 x=/y=/z= 属性）
                 xyz_s = origin.get("xyz")
                 xyz = (tuple(float(v) for v in xyz_s.split()) if xyz_s
                        else (0.0, 0.0, 0.0))

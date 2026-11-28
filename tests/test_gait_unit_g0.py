@@ -36,9 +36,7 @@ from verticals.gait_unit.defects import (
 )
 
 
-# --------------------------------------------------------------------------
-# 1. 干净基线
-# --------------------------------------------------------------------------
+# Case 1: 干净基线
 
 def test_clean_clip_invariants():
     clip = make_clean_clip()
@@ -52,9 +50,7 @@ def test_clean_clip_invariants():
         assert seq.max() - seq.min() < 1e-9, f"骨 {bone} 长度应恒定（刚体）"
 
 
-# --------------------------------------------------------------------------
-# 2. Pico CSV 往返
-# --------------------------------------------------------------------------
+# Case 2: Pico CSV 往返
 
 def test_pico_csv_roundtrip(tmp_path):
     clip = make_clean_clip(seconds=2.0)
@@ -79,9 +75,7 @@ def test_pico_csv_missing_column_fails(tmp_path):
         load_pico_csv(tmp_path / "broken.csv")
 
 
-# --------------------------------------------------------------------------
-# 3. BVH FK 已知答案
-# --------------------------------------------------------------------------
+# Case 3: BVH FK 已知答案
 
 _BVH = """HIERARCHY
 ROOT Hips
@@ -157,9 +151,7 @@ def test_bvh_missing_motion_raises(tmp_path):
         parse_bvh(bad)
 
 
-# --------------------------------------------------------------------------
-# 4. FZMotion 点级子集
-# --------------------------------------------------------------------------
+# Case 4: FZMotion 点级子集
 
 def test_fzmotion_points_nan_and_names(tmp_path):
     csv = tmp_path / "episode_000.csv"
@@ -185,9 +177,7 @@ def test_fzmotion_points_nan_and_names(tmp_path):
     assert clip.source["frames_with_repeated_stamp"] == 0
 
 
-# --------------------------------------------------------------------------
-# 5. 注入器的地面真值
-# --------------------------------------------------------------------------
+# Case 5: 注入器的地面真值
 
 def test_inject_drift_ground_truth():
     clip = make_clean_clip(seconds=10.0)

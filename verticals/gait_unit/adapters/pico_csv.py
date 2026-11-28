@@ -61,7 +61,7 @@ def load_pico_csv(path: str | Path) -> GaitClip:
     if missing:
         raise ValueError(f"{path.name} 缺少必需列: {missing}（契约见模块 docstring）")
 
-    # 关节名按**首次出现顺序**（与文件一致，确定性且保留源排序）
+    # 关节名按「首次出现顺序」（与文件一致，确定性且保留源排序）
     joint_names_list: list[str] = []
     seen_names: set[str] = set()
     for name in raw["joint"].astype(str):
@@ -72,7 +72,7 @@ def load_pico_csv(path: str | Path) -> GaitClip:
     name_to_idx = {name: i for i, name in enumerate(joint_names)}
     row_j = raw["joint"].astype(str).map(name_to_idx).to_numpy()
 
-    # 长表 → (T, J, ·)：以 timestamp 排序后按**变化点**分帧。
+    # 长表 → (T, J, ·)：以 timestamp 排序后按「变化点」分帧。
     # 变化点分组（而非 unique 去重）是有意为之：重复盖章的帧必须保留成
     # 独立的帧——它们是 G1.6 盖章规则的质检对象，去重会吞掉证据。
     order = np.argsort(raw["timestamp"].to_numpy(dtype=np.float64), kind="stable")

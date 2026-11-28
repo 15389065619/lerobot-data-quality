@@ -120,7 +120,7 @@ def yaml_safe_load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-# ---------------------------------------------------------------- strict 校验
+# strict 校验
 
 
 def test_strict_config_accepts_shipped_templates() -> None:

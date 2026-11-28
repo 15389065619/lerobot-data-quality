@@ -42,7 +42,7 @@ def _two_file_pc_dataset(tmp_path: Path) -> tuple[Path, Path, int]:
     return root, f1, half
 
 
-# ------------------------------------------------------------------ 容错
+# 容错
 @pytest.mark.parametrize("workers", [1, 4])
 def test_pointcloud_tolerates_corrupted_file(tmp_path: Path, workers: int) -> None:
     """一个分片损坏：不中断、记录 corrupted、其余分片照常质检。"""
@@ -113,7 +113,7 @@ def test_pointcloud_clean_tolerates_corrupted_file(tmp_path: Path) -> None:
     assert (dst / "file-000.parquet").is_file()  # 好分片正常写入
 
 
-# ------------------------------------------------------------------ 断点续传
+# 断点续传
 def test_pointcloud_scan_cache_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """第二次运行零重算；文件指纹变化（修复/改动）后自动重扫。"""
     frames = _mixed_frames()

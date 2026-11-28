@@ -32,7 +32,7 @@ DIM = 6
 FEATURE = "observation.environment_state"
 
 
-# --------------------------------------------------------------------- 造数
+# 造数
 def _grid_cloud(seed: int = 0, *, n: int = POINTS, jitter: float = 0.004) -> np.ndarray:
     """8×8 平面上的均匀点云（带轻微抖动），远看点云在半径 2.5×1-NN 下没有离群点。"""
     rng = np.random.default_rng(seed)
@@ -145,7 +145,7 @@ def dirty_dataset(tmp_path: Path) -> Path:
     return _write_pc_dataset(tmp_path / "pc_dirty", frames)
 
 
-# --------------------------------------------------------------------- 用例
+# 用例
 def test_detect_feature():
     info_features = {FEATURE: {"dtype": "float32", "shape": [POINTS, DIM]},
                      "observation.state": {"dtype": "float32", "shape": [3]}}

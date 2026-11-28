@@ -9,7 +9,7 @@
 #
 #   defaults:
 #     pointcloud:
-#       max_outlier_ratio: 0.20      # 贵司传感器噪声大，放宽离群比例
+#       max_outlier_ratio: 0.20      # 某些机器人传感器噪声大，放宽离群比例
 #
 # 合并优先级（后者覆盖前者，逐层深合并）：
 #   代码内置 DEFAULT_CONFIG  <-  本文件  <-  robots[robot_type]  <-  CLI 显式参数

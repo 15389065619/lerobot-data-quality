@@ -49,9 +49,7 @@ def _fixture_clip() -> MotionClip:
     )
 
 
-# --------------------------------------------------------------------------
-# 1. IR 结构校验
-# --------------------------------------------------------------------------
+# Case 1: IR 结构校验
 
 def test_motion_clip_validate():
     clip = _fixture_clip()
@@ -70,9 +68,7 @@ def test_motion_clip_nan_is_qc_object_not_structural():
     assert not any("NaN" in s for s in issues), "NaN 是质检对象，不属于结构错误"
 
 
-# --------------------------------------------------------------------------
-# 2. MotionDecode adapter
-# --------------------------------------------------------------------------
+# Case 2: MotionDecode adapter
 
 @pytest.mark.skipif(not REAL_SAMPLE.exists(), reason="真实样本不在本机")
 def test_motiondecode_real_sample_smoke():
@@ -108,9 +104,7 @@ def test_motiondecode_dirty_column_dropped(tmp_path):
     assert "label" in clip.source["dropped_columns"]
 
 
-# --------------------------------------------------------------------------
-# 3. 规则地面真值
-# --------------------------------------------------------------------------
+# Case 3: 规则地面真值
 
 def test_rule_mad_jump_finds_injected_spike():
     clip = _fixture_clip()

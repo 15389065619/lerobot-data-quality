@@ -52,9 +52,7 @@ def _split_episode_to_files(root, ep, n_files):
     return chunk
 
 
-# ---------------------------------------------------------------------------
 # Case 1: meta 行序与物理段序相反
-# ---------------------------------------------------------------------------
 def test_cross_file_meta_order_reversed(tmp_path):
     """数据文件顺序 file-000=ep1, file-001=ep0，但 meta 里 ep0 先出现。
     _source_files_in_order 按文件名排序，manual_clean 逐文件扫描，
@@ -94,9 +92,7 @@ def test_cross_file_meta_order_reversed(tmp_path):
     assert view.num_frames == 40
 
 
-# ---------------------------------------------------------------------------
 # Case 2: NULL episode_index
-# ---------------------------------------------------------------------------
 def test_cross_file_null_episode_index(tmp_path):
     """file-001 里有 episode_index=NULL 的脏行，_episode_row_index 跳过不崩溃。"""
     root = build_dataset(tmp_path / "ds", {0: smooth_episode(20, seed=0)})
@@ -127,9 +123,7 @@ def test_cross_file_null_episode_index(tmp_path):
     assert view.num_frames == 20
 
 
-# ---------------------------------------------------------------------------
 # Case 3: load_frames=False（流式模式）
-# ---------------------------------------------------------------------------
 def test_load_frames_false_cleans(tmp_path):
     """公共 API 直调 clean_dataset 时 dataset.frames 为空——_source_files_in_order
     必须回退到 data_files，drop + repair 都要能跑通。"""
@@ -159,9 +153,7 @@ def test_load_frames_false_cleans(tmp_path):
     assert result.num_frames == 20 - 2 - 1  # trim 后 17 帧
 
 
-# ---------------------------------------------------------------------------
 # Case 4: drop 与 repair 混合在同一文件
-# ---------------------------------------------------------------------------
 def test_drop_and_repair_mixed_same_file(tmp_path):
     """file-000 里 ep0 要 drop，ep1 要 trim——文件先被 drop 过滤，
     repair 再取保留行，不能因 drop 了同文件另一集就丢帧。"""
@@ -184,9 +176,7 @@ def test_drop_and_repair_mixed_same_file(tmp_path):
     assert view.num_frames == 30 - 3 - 2
 
 
-# ---------------------------------------------------------------------------
 # Case 5: 两文件 schema 不一致
-# ---------------------------------------------------------------------------
 def test_two_files_schema_mismatch(tmp_path):
     """file-000 有 frame_index + timestamp，file-001 缺 timestamp。
     _episode_row_index 只读 episode_index，manual_clean 逐文件操作时
@@ -215,9 +205,7 @@ def test_two_files_schema_mismatch(tmp_path):
     assert ep_df["timestamp"].notna().all()
 
 
-# ---------------------------------------------------------------------------
 # Case 6: 同一集跨 3 文件 + trim + timestamp rebuild 叠加
-# ---------------------------------------------------------------------------
 def test_episode_spans_three_files_with_overlap_repairs(tmp_path):
     """ep0 跨 file-000/001/002，trim head=3 (file-000) + tail=4 (file-002) +
     timestamp rebuild——三个 repair 叠加，manual_clean 的缓存必须逐文件正确。"""

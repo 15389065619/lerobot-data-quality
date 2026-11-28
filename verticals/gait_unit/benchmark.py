@@ -324,7 +324,7 @@ def run_benchmark(files: list[Path], trials_per_file: int = 5, seed: int = 0,
                           "recall": round(recall, 4) if recall is not None else None}
         return out
 
-    # precision 口径 = TP / (TP + FP)：分母**不含**底片基线 findings——
+    # precision 口径 = TP / (TP + FP)：分母不含底片基线 findings——
     # 它们既非 TP 也非 FP（基线机制已解释），混进分母会把 precision 误压低
     recall_by_type = {str(k): _recall_table(per_type[k]) for k in mad_ks}
     precision = {str(k): (round(n_tp[k] / (n_tp[k] + n_fp[k]), 4)
