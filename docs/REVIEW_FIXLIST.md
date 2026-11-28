@@ -1,7 +1,7 @@
 # 代码审查修复清单（2026-11 六轮全量审查 · 46 条）
 
 > **来源**：2026-11-12/13 对本仓库的六轮静态审查，每条带行号定位与修法，完整分析在审查对话中。
-> **状态基线**：`f5f7b6d`（2026-11-14/15 夜，17 个修复 commit）。**46 条中已修复 16 条**（含 M4 共 17 个 commit），R2-1 为部分修复；全量测试 327 passed。
+> **状态基线**：`f5f7b6d`（2026-11-14/15 夜，17 个修复 commit）。46 条中已修复 16 条（含 M4 共 17 个 commit），R2-1 为部分修复；全量测试 327 passed。
 > **与外部交叉验证的关系**：`docs/EVAL.md §2.5` 的 M1-M4 对照见文末。
 > 本文件是内部跟踪清单，是否入库/公开由你决定。
 
@@ -13,7 +13,7 @@
 | 一般（22） | 7：R1-4, R2-3, R2-4, R3-7, R5-4, R6-2, R6-3 | 15：R1-3, R1-5, R1-6, R2-5, R2-6, R3-3, R3-4, R3-5, R3-6, R4-5, R4-6, R4-7, R5-3, **R6-1** |
 | 优化（13） | 1：R6-5 | 12：R1-7, R1-8, R2-7, R4-8, R4-9, R4-10, R5-5, R5-6, R5-7, R5-8, R5-9, R6-4 |
 
-R2-1 标 * ：**部分修复**——`da3c5ce` 只救了 `ptp==0`（全等长）场景；`mad==0 且 ptp>0`（如 99 集 100 帧 + 1 集 101 帧）仍塌缩，±1 帧偏离判 error→drop。残余场景建议与 M3 合并解决：给 `too_many` 加边际降级（超阈 <1.5× → review，与 action_jump 的 `downgrade_ratio` 同款）。
+R2-1 标 * ：**部分修复**，`da3c5ce` 只救了 `ptp==0`（全等长）场景；`mad==0 且 ptp>0`（如 99 集 100 帧 + 1 集 101 帧）仍塌缩，±1 帧偏离判 error→drop。残余场景建议与 M3 合并解决：给 `too_many` 加边际降级（超阈 <1.5× → review，与 action_jump 的 `downgrade_ratio` 同款）。
 
 另有审查后新增项 **M4 + state 孪生**（无 state/action 侧 skipped 虚报）已修复（83a01c9）。
 
@@ -26,12 +26,12 @@ R2-1 标 * ：**部分修复**——`da3c5ce` 只救了 `ptp==0`（全等长）�
 - [x] **R1-1** `loader.py:1113-1114` meta 缺 length 列守卫反置 → KeyError 无报告 → 守卫前置（`f5523c4`）
 - [x] **R2-2** `rules.py:758-760` `_frame_labels` 对 NaN frame_index 崩溃，episode 被重建为读取失败、证据丢失 → 取证跳过非有限值（`aaae706`）
 - [x] **R1-2** `loader.py:1091,1107-1154` 编号映射忽略 `data_order_sorted` 证据，等长数据集错位配对可通过校验 → 乱序判 ambiguous；配套修复 `_data_episode_summary` 首现顺序（`20844c8`）
-- [x] **R2-1*** `validator/context.py:145-151` MAD=0 帧数区间塌缩 → 只救 ptp==0 场景（`da3c5ce`）；**mad==0 且 ptp>0 的残余场景未修**，建议与 M3 合并用「too_many 边际降级 <1.5× → review」解决
+- [x] **R2-1*** `validator/context.py:145-151` MAD=0 帧数区间塌缩 → 只救 ptp==0 场景（`da3c5ce`）；mad==0 且 ptp>0 的残余场景未修，建议与 M3 合并用「too_many 边际降级 <1.5× → review」解决
 - [x] **R4-1** `cleaner/manual.py:349-369` 裁帧按单文件计数，跨文件 episode 裁掉中段好帧 → 两遍式：预扫整集总数 + 跨文件持久游标（`55b419d`；硬化备注：预扫 `int(old)` 遇脏单元格会 TypeError，下一批可并入 dirty 防御）
 - [x] **R4-2** `cleaner/manual.py:385-389` 时间轴重建按整列生效，殃及同文件无关 episode → 行掩码部分重写（`089c757`）
 - [x] **R4-3** `cleaner/meta.py:93` + `manual.py:469` 人工 override 保留无数据行 episode → KeyError 崩溃 → `_surviving_episodes` 提前剔除并留痕（`1f0a0cb`）
 - [x] **R5-1** `pointcloud/cleaner.py:104-106` standalone 模式丢缺点云列的 parquet，verify 无法发现 → 跳过分支补复制 + `_verify` 口径同步（`f5f7b6d`）
-- [ ] **R5-2** `pointcloud/policy.py:69-71` + `cleaner.py:143-145,204-206` 修复预算漏 outside_ratio → 100% 越界帧进修复 → 空单元格 → ArrowInvalid → **整文件修复静默回滚** → ratio 纳入 outside_ratio + 空帧降级 hold-last-good（**P0 剩余，11 条严重中最后一条未修的写盘路径问题**）
+- [ ] **R5-2** `pointcloud/policy.py:69-71` + `cleaner.py:143-145,204-206` 修复预算漏 outside_ratio → 100% 越界帧进修复 → 空单元格 → ArrowInvalid → 整文件修复静默回滚 → ratio 纳入 outside_ratio + 空帧降级 hold-last-good（P0 剩余，11 条严重中最后一条未修的写盘路径问题）
 - [ ] **R3-1** `loader.py:1250-1259` + `streaming.py:119,220` 流式零容错：单损坏 parquet → exit 3 无报告 → 记账跳过（依赖 R3-4 兜底）
 - [ ] **R3-2** `streaming.py:123-147` 跨文件 episode 逐片校验、后片覆盖前片 → 跨片缓冲 carry
 
