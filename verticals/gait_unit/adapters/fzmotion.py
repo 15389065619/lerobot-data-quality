@@ -60,13 +60,14 @@ def load_fzmotion_points(path: str | Path) -> GaitClip:
     row_m = raw["marker_id"].map(id_to_idx).to_numpy()[order]
     xyz = raw[["x", "y", "z"]].to_numpy(dtype=np.float64)[order]
 
-    # 变化点分帧（与 pico_csv 同逻辑）：重复盖章的帧必须保留为独立帧，
-    # unique 去重会吞掉 G1.6 需要的证据。
+    # 变化点分帧（与 pico_csv 同逻辑）：长表无帧 id，同戳多帧会被合并，
+    # 只能按每帧应有行数识别「一个戳盖了多帧」并计数留痕。
     change = np.concatenate(([True], np.diff(ts) != 0))
     frame_of_row = np.cumsum(change) - 1
     frame_ts = ts[change]
     T, M = len(frame_ts), len(marker_ids)
-    frames_with_repeated_stamp = int((np.diff(frame_ts) == 0).sum())
+    rows_per_frame = np.bincount(frame_of_row, minlength=T)
+    frames_with_repeated_stamp = int((rows_per_frame > M).sum())
 
     positions = np.full((T, M, 3), np.nan)
     seen = np.zeros((T, M), dtype=bool)

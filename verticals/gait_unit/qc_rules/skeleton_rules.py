@@ -79,7 +79,7 @@ def rule_timestamp_duplicates(clip: GaitClip) -> list[dict]:
     dup_flags = np.diff(clip.timestamps) == 0
     for s, e in _runs(dup_flags):
         findings.append({
-            "rule": "timestamp_duplicates", "frames": (int(s), int(e + 2)),
+            "rule": "timestamp_duplicates", "frames": (int(s), int(e + 1)),
             "n_duplicate_frames": int(e - s + 1),
         })
     return findings

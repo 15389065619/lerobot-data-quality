@@ -72,9 +72,9 @@ def load_pico_csv(path: str | Path) -> GaitClip:
     name_to_idx = {name: i for i, name in enumerate(joint_names)}
     row_j = raw["joint"].astype(str).map(name_to_idx).to_numpy()
 
-    # 长表 → (T, J, ·)：以 timestamp 排序后按「变化点」分帧。
-    # 变化点分组（而非 unique 去重）是有意为之：重复盖章的帧必须保留成
-    # 独立的帧——它们是 G1.6 盖章规则的质检对象，去重会吞掉证据。
+    # 长表 → (T, J, ·)：以 timestamp 排序后按「变化点」分帧。长表没有帧 id，
+    # 同戳多帧无法拆成独立帧（会合并），只能按每帧应有行数识别并留痕；
+    # 需要逐帧级盖章证据请用 GaitClip 侧的注入器/规则。
     order = np.argsort(raw["timestamp"].to_numpy(dtype=np.float64), kind="stable")
     ts = raw["timestamp"].to_numpy(dtype=np.float64)[order]
     row_j = row_j[order]
@@ -83,7 +83,9 @@ def load_pico_csv(path: str | Path) -> GaitClip:
     frame_of_row = np.cumsum(change) - 1
     frame_ts = ts[change]
     T, J = len(frame_ts), len(joint_names)
-    frames_with_repeated_stamp = int((np.diff(frame_ts) == 0).sum())
+    # 长表无帧 id，同戳多帧会合并；按每帧应有行数(J)识别「一个戳盖了多帧」
+    rows_per_frame = np.bincount(frame_of_row, minlength=T)
+    frames_with_repeated_stamp = int((rows_per_frame > J).sum())
 
     positions = np.full((T, J, 3), np.nan)
     rotations = np.full((T, J, 4), np.nan)
