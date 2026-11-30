@@ -29,8 +29,6 @@ import json
 import logging
 from pathlib import Path
 
-import numpy as np
-
 from verticals.gait_unit.adapters import (
     load_fzmotion_points,
     load_motiondecode_csv,
@@ -58,8 +56,11 @@ from verticals.gait_unit.qc_rules.spatial_rules import (
 
 LOG = logging.getLogger(__name__)
 
-DEFAULT_URDF = Path("data/external/g1_description/g1_29dof.urdf")
-DEFAULT_LIMITS = Path("config/g1_29dof_limits.json")
+# 默认资产路径锚定仓库根（与 limits.py 一致），不随 cwd 漂移——
+# 否则从非仓库根运行时 urdf/limits 会静默找不到，spatial/限位检查被无声跳过。
+REPO = Path(__file__).resolve().parents[2]
+DEFAULT_URDF = REPO / "data/external/g1_description/g1_29dof.urdf"
+DEFAULT_LIMITS = REPO / "config/g1_29dof_limits.json"
 DEFAULT_FEET = ("left_ankle_roll_joint", "right_ankle_roll_joint")
 
 

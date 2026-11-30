@@ -54,7 +54,10 @@ def rule_timestamp_gaps(clip: GaitClip, k: float = 3.0) -> list[dict]:
     if clip.n_frames < 3:
         return findings
     diffs = np.diff(clip.timestamps)
-    med = float(np.median(diffs[diffs > 0]))
+    positive = diffs[diffs > 0]
+    if not len(positive):
+        return findings
+    med = float(np.median(positive))
     if med <= 0:
         return findings
     gap_flags = diffs > k * med
@@ -140,7 +143,7 @@ def rule_bone_length_drift(clip: GaitClip, tol_rel: float = 0.02) -> list[dict]:
             findings.append({
                 "rule": "bone_length_drift", "bone": f"{bone[0]}→{bone[1]}",
                 "tol_rel": tol_rel, "median_len": round(med, 4),
-                "max_dev": round(float(dev.max()), 4),
+                "max_dev": round(float(dev[valid].max()), 4),
                 "runs": runs, "n_frames": int(flags.sum()),
             })
     return findings

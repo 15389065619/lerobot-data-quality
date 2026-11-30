@@ -46,7 +46,10 @@ def load_fzmotion_points(path: str | Path) -> GaitClip:
     if missing:
         raise ValueError(f"{path.name} 缺少必需列: {missing}")
 
-    marker_ids = sorted(int(m) for m in raw["marker_id"].dropna().unique())
+    # timestamp/marker_id 缺失的行定位不到帧×marker 格点，先丢弃；
+    # x/y/z 的 NaN 是遮挡丢点（有意义，保留给 G1 规则），不在此丢弃
+    raw = raw.dropna(subset=["timestamp", "marker_id"])
+    marker_ids = sorted(int(m) for m in raw["marker_id"].unique())
     if not marker_ids:
         raise ValueError(f"{path.name} 中没有任何 marker 行")
     id_to_idx = {mid: i for i, mid in enumerate(marker_ids)}
