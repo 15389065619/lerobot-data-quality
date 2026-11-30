@@ -41,6 +41,7 @@ R2-1 标 * ：**部分修复**，`da3c5ce` 只救了 `ptp==0`（全等长）场�
 - [ ] **R6-1** `cleaner/util.py:97-100` + `precheck.py:98` 清洗复检不透传用户 config（复检结论已进 EVAL 被引用）→ 三层透传；修复前先在 EVAL 补「复检使用内置默认阈值」口径声明
 - [ ] **R2-6（需确认）** `rules.py:369-371` frame_count_abnormal 过短降级 warning 与 README/config 三方不一致 → 定口径后同步
   - 与 R2-1 残余 + M3 的统一方案相关：若引入「too_many 边际降级」，R2-6 的口径问题可一并定稿
+  - 2026-11-29 补：`too_many` 已新增拆分白名单改判（`SPLIT_REJUDGE_HARD_CODES` + 三道兜底），但 `too_few` 的 warning 降级口径仍未统一
 
 ### P1 · 结论丢失 / 路径发散
 

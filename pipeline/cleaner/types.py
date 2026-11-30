@@ -30,6 +30,8 @@ class CleaningResult:
     warnings: list[str] = field(default_factory=list)
     cli_command: str | None = None
     verification: dict[str, Any] = field(default_factory=dict)
+    #: 拆分改判中被标记 review 的段：不写入产物，留血缘（源集/段号/帧区间/依据）
+    review_segments: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,4 +48,5 @@ class CleaningResult:
             "cli_command": self.cli_command,
             "warnings": self.warnings,
             "verification": self.verification,
+            "review_segments": self.review_segments,
         }

@@ -868,19 +868,42 @@ workers = max(1, min(int(workers), len(job_list), os.cpu_count() or 1))
 ```
 1. 无 reasons                                   -> keep
 2. 有 trim_plan 且 reasons ⊆ {nan_state, nan_action} -> repair/trim
-3. 所有 reasons ∈ REPAIR_ACTIONS                 -> repair
-4. severity == error                            -> drop
-5. severity == info                             -> keep
-6. severity == warning                          -> review（或 --on-review drop）
+3. 硬损坏且 severity == error
+     3a. frame_count(too_many) 且在拆分白名单内  -> repair/split（三道兜底）
+     3b. 其余                                    -> drop
+4. 纯结构损坏（dataset 可用）                     -> repair/split 或 repair/window
+5. 所有 reasons ∈ REPAIR_ACTIONS                 -> repair(timestamps/index)
+6. severity == info                             -> keep
+7. 全是软规则                                    -> review（永不自动删）
+8. error / warning                              -> drop / review（或 --on-review drop）
 ```
 
 逐步解释：
 
 1. **裁剪优先**：边界坏帧最常见、最值得救，且是唯一"修完仍保留大部分数据"的动作。
-2. **纯可修复项**：`timestamp_not_monotonic → timestamps`、`meta_index_inconsistent → index`。必须 `all(...)`，混一个不可修项就不能整体标 repair。
-3. **error 才 drop**：`nan_action` 中段、`blank_video`、`static_episode` 都无法插值或没有信息量，留着只会污染训练。
-4. **info 只记录**：`timestamp_step_deviation` 是掉帧抖动，不影响可用性。
-5. **warning 交人**：`action_jump` 可能是真实动作突变，机器无法判断。
+2. **硬损坏先判，但留一个显式白名单口**：`nan_action` 中段、`blank_video`、`static_episode` 等仍然整集剔除。唯一例外是 `frame_count_abnormal(too_many)`——孤立多 take 集的全集帧数必然超出按单段分布推导的区间，meta 多段且段长与物理回退点逐段吻合时，它是"可拆分"而不是"拼接失败"。
+3. **结构损坏能修不删**：先按 meta 分段拆分，其次收窄视频窗口，最后重建时间轴/索引。`scale_policy` 可以在超大数据集上把这几类修复降级为剔除/复核。
+4. **纯可修复项**：`timestamp_not_monotonic → timestamps`、`meta_index_inconsistent → index`。必须 `all(...)`，混一个不可修项就不能整体标 repair。
+5. **info 只记录**：`timestamp_step_deviation` 是掉帧抖动，不影响可用性。
+6. **warning 交人**：`action_jump` 可能是真实动作突变，机器无法判断。
+
+### 6.1 拆分改判（`_rejudge_split`）
+
+触发条件（全部满足才尝试）：
+
+- 硬损坏码集合 ⊆ `SPLIT_REJUDGE_HARD_CODES`（当前只有 `frame_count_abnormal`）；
+- `frame_count_abnormal.details.direction == "too_many"`；
+- `dataset` 可用，且 `_split_plan()` 能按「meta 段长 == 物理 frame_index 回退点 == 数据和」构造计划。
+
+白名单是**显式集合**：以后往 `HARD_DROP_CODES` 增码默认不放行，这是安全的默认方向。
+
+三道兜底（任一不过转整集 `review`，不自动拆分）：
+
+1. 段数 > `SPLIT_MAX_SEGMENTS`（10）——合采与乱采形态接近，段太多需人工确认；
+2. 最长段/最短段 > `SPLIT_MAX_LENGTH_RATIO`（5.0）——同上；
+3. 段内含局部缺陷证据：`state_jump` / `action_jump` 的 `spike_frames` 会映射到所在段，`static_episode` 映射到所有段；这些段标 `review`，清洗时不入产物。**全部段都被标记时整集转复核**。
+
+改判结果：`Decision(disposition="repair", repair="split", split_plan=[...])`，`note` 写明改判依据与被标记的段。被标记的段只是"不自动放行"，血缘仍随 `CleaningResult.review_segments` 落盘，人工可追踪。
 
 注意 policy 看到的 `validation` 已经过基线白名单过滤（见 2.4.1），所以 `--accept-baseline` 确认过的误报不会在这里变成 review。
 
@@ -888,9 +911,9 @@ overrides 回灌时做三件事：
 
 - 校验取值合法；
 - 切 `source=override`；
-- **如果改成非 repair，清空 repair/trim**。
+- **如果改成非 repair，清空 repair/trim/split_plan/window_plan**。
 
-最后一条很关键：否则人工把某条改成 `keep`，cleaner 还会按旧 trim 方案去裁帧。
+最后一条很关键：否则人工把某条改成 `keep`，cleaner 还会按旧 trim/拆分方案去动数据。
 
 `summary` 中 `kept_after_cleaning = keep + repair + review`：review 默认不删，所以算"保留"。
 
@@ -970,13 +993,13 @@ assert_safe_output(dataset.root, out_root)
 
 `assert_safe_output()` 拒绝三种配置："输出等于源"、"输出位于源内部"，以及反向的"输出包含源"——`publish_dir` 发布时会把最终路径整体改名成 `.prev-*` 再 `rmtree`，输出目录是源的祖先时，被删掉的就是源数据集本身。
 
-`_parse_dispositions()` 把 `Decision` 归一成四个集合：
+`_parse_dispositions()` 把 `Decision` 归一成六个集合：
 
 ```
-dropped / trim_plan / rebuild_ts / repair_index
+dropped / trim_plan / rebuild_ts / repair_index / split_plan / window_plan
 ```
 
-`repair_index=True` 的条件是 `repair == "index"` 且没有裁帧/时间轴修复；同时 `_has_index_issue(dataset_issues)` 也会置位——全局 index 断裂是数据集级问题，即使没有任何 episode 需要修也要重建。
+`repair_index=True` 的条件是 `repair == "index"` 且没有裁帧/时间轴修复；同时 `_has_index_issue(dataset_issues)` 也会置位——全局 index 断裂是数据集级问题，即使没有任何 episode 需要修也要重建。拆分修复会同时进 `split_plan` 与 `rebuild_ts`：每段都要按 `frame_index/fps` 重建时间轴。
 
 ### 8.2 四条分支
 
@@ -992,19 +1015,22 @@ dropped / trim_plan / rebuild_ts / repair_index
 ### 8.3 `manual_clean` 的执行顺序
 
 ```
-0. _surviving_episodes      （剔除「判定保留但一行都写不出」的 episode）
-1. _collect_video_windows   （裁帧时按 fps 收窄 from/to）
-2. _rewrite_frames          （重写 data parquet + 累计 stats）
-3. _rebuild_videos          （按相机重建 mp4）
-4. rewrite_episodes_meta    （新 episode_index / length / from_index / 视频窗口）
-5. copy_tasks
-6. rewrite_info             （total_episodes / total_frames / splits）
-7. rewrite_stats_streaming  （用第 2 步累计的统计量）
+0.   _surviving_episodes      （剔除「判定保留但一行都写不出」的 episode）
+0.5  _build_output_plan       （普通集一行；多段集按段拆行，review 段不进计划）
+1.   _collect_video_windows   （裁帧时按 fps 收窄 from/to）
+2.   _rewrite_frames          （重写 data parquet + 累计 stats）
+3.   _rebuild_videos          （按相机重建 mp4）
+4.   rewrite_episodes_meta    （新 episode_index / length / from_index / 视频窗口）
+5.   copy_tasks
+6.   rewrite_info             （total_episodes / total_frames / splits）
+7.   rewrite_stats_streaming  （用第 2 步累计的统计量）
 ```
 
 顺序不能换：meta 的 `length` 和 `dataset_from_index` 依赖 `_rewrite_frames` 的返回值；视频窗口依赖 `kept_lengths`。
 
-**第 0 步为什么必须存在**（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L300-L330)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
+**第 0.5 步为什么单独存在**：拆分改判里被 policy 标记 `review` 的段必须"不写入产物、也不算新 episode 编号"，否则局部缺陷会静默进入训练集。`_build_output_plan()` 返回 `(plan, review_segments)`：plan 里的每个正常段占一个新编号；review 段只留下血缘记录（源集 / 段号 / 源帧区间 / 依据），追加到 `CleaningResult.review_segments` 并写 warning。`review_segments` 会随 `quality_cleaning_notes.json` 落盘，人工可据此单独补采或复核。
+
+**第 0 步为什么必须存在**（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L382-L405)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
 
 所以清洗前先算每个 episode 的**实际行数**（`_episode_row_counts`：优先复用已加载的 `frames`，否则只读 `episode_index` 一列），裁完仍为 0 的直接从 `kept` 移除并写 warning。warning 而不是异常——用户需要知道"这一集被剔了"，但不该因此中断。
 
@@ -1037,7 +1063,7 @@ timestamp = frame_idx / fps          # 仅对 rebuild_ts 的 episode
 
 **裁帧也必须按整集计数**。原实现每个文件从 0 重新数行，跨文件 episode 的 `total` 只等于单文件内行数，`head <= row_pos < total - tail` 会把第二个文件的行全部判成"超出尾部"而删掉。
 
-修法分两半（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L383-L430)）：
+修法分两半（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L551-L620)）：
 
 - 预扫一遍所有源文件只读 `episode_index` 一列，得到 `episode_totals[new_ep] = 全数据集行数`；
 - `row_pos_counter` 移出文件循环，跨文件累计行内序号。
@@ -1337,7 +1363,7 @@ reusable_cleaning(): if cleaning["dataset_root"] != payload["dataset_root"]: ret
 
 ## 11. 旁路模块与辅助脚本
 
-主链路之外还有四类模块，它们只读写已有产物，不参与数据正确性判定：
+主链路之外还有五类模块，它们只读写已有产物，不参与数据正确性判定：
 
 ### 11.1 baseline.py — 基线白名单
 
@@ -1391,6 +1417,17 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 
 这些脚本失败都不影响主链路的退出码。
 
+### 11.5 合成数据工具链（只用于造靶子，不属于主流程）
+
+三个模块分工明确：
+
+| 模块 | 产出 | 用途 |
+|---|---|---|
+| `tools/v3_writer.py` | `frames_table()` / `compute_stats()` / `VideoEncoder` | 造数公共写盘件；`make_demo_dataset.py` 与 `adapters/sim_acquisition.py` 共用，避免三份同构实现漂移 |
+| `tools/sim_acquisition.py` | 「采集原始格式包」：22 集（14 正常 + A1–A6 + 2 边界），含 tracking txt、mocap csv/ndjson 双流、第一视角 mp4、`episode.json`、`ground_truth.json`、`DATASET_CARD.md` | 模拟真实采集目录，先造原始包再转 v3；`--verify` 自检，`--score <pipeline_out>` 按真值自动打四项分：查全 / 查准 / 处置正确性 / 切分正确性 |
+| `adapters/sim_acquisition.py` | 原始包 → LeRobot v3 | 缺陷原样保留给规则层；行数取三路最短流；`state=[t_x,t_y,t_z,quat_w..z,gripper]`，gripper 二值化；A6 重复动作写成单 episode + 多行 meta，专门喂拆分修复路径；另写米制 `abs_floor: 0.05` 的机器人配置 |
+
+`tools/make_demo_dataset.py` 已改为直写 v3、复用 `v3_writer.py`，并额外把 `stats.json` 的均值改成 `mean×1.15+0.02`、标准差改成 `std×1.3`，用于覆盖「stats 没跟着数据更新」的 `stats_stale` 修复路径。`tests/test_tools_smoke.py` 把四个模块的可导入性钉住，防止只提交一半文件。
 
 ---
 
@@ -1401,7 +1438,7 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 | `intermediate/01_dataset_summary.json` | loader | episodes/frames/schema/video_features |
 | `intermediate/02_validation_result.json` | validator | results/reasons/details/resolved_thresholds/schema_contract |
 | `intermediate/02b_baseline_ignored.json` | baseline | 被白名单摘除的告警（episode/rule/fingerprint） |
-| `intermediate/03_decisions.json` | policy | 每条 episode 的 disposition/repair/trim/source |
+| `intermediate/03_decisions.json` | policy | 每条 episode 的 disposition/repair/trim/split_plan/window_plan/source/note |
 | `quality_report.json` | reporter | summary/checks/episodes/attribution/cleaning/dataset_fingerprint |
 | `review_queue.csv` | policy | 待人工复核项 |
 | `pointcloud_scan_cache.json` | pointcloud | 帧级扫描结果 + envelope + 文件指纹 |
@@ -1614,7 +1651,7 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 | 规则分发 | `pipeline/validator/__init__.py` | 先建上下文，再逐集顺序调规则 |
 | 流式 | `pipeline/validator/streaming.py` | 两遍扫描，只留聚合量与结论 |
 | 编号对齐 | `pipeline/loader.py: _reconcile_episode_ids` | 三重证据 + min ≥ 0.99，否则不猜 |
-| 处置 | `pipeline/policy.py` | keep/repair/review/drop + 单规则 95% / 整体 80% 熔断 |
+| 处置 | `pipeline/policy.py` | keep/repair/review/drop + 拆分白名单改判 + 单规则 95% / 整体 80% 熔断 |
 | 报告 | `pipeline/reporter.py` | 只汇总，不重算 |
 | 清洗 | `pipeline/cleaner/__init__.py` | 源只读，能修就修，修不了才删 |
 | 按报告导出 | `export_clean_dataset.py` | 默认只删 drop，ID 从 0 重排 |

@@ -207,6 +207,127 @@ def test_soft_rules_never_auto_drop():
     assert decision.disposition == "keep"
 
 
+# ---- 拆分白名单改判（frame_count too_many）：孤立多 take 集不再整集剔除 ----
+
+def _take_dataset(lengths: list[int], ep: int = 1) -> _StubDataset:
+    """多 take 桩：meta 每段一行，data 帧号每段从 0 重排。"""
+    rows, frames, start = [], [], 0.0
+    for n in lengths:
+        rows.append({"episode_index": ep, "length": n, "from": start,
+                     "to": start + n / FPS})
+        frames.append(np.arange(n))
+        start += n / FPS
+    return _StubDataset(_meta_rows(rows), {ep: np.concatenate(frames)})
+
+
+def _with_peers(res: EpisodeResult) -> ValidationResult:
+    """补 6 个健康集，避免单规则 100% 命中触发系统性熔断。"""
+    peers = [EpisodeResult(ep, 50) for ep in range(2, 8)]
+    return _validation_multi([res, *peers])
+
+
+def test_frame_count_too_many_rejudged_to_split_when_plan_constructible():
+    """T1 白名单改判：孤立多 take 集的 too_many 落入拆分修复而非整集剔除。"""
+    dataset = _take_dataset([50] * 5)
+    res = EpisodeResult(1, 250, reasons=["frame_count_abnormal", "frame_index_gap"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "repair"
+    assert decision.repair == "split"
+    assert [seg["length"] for seg in decision.split_plan] == [50] * 5
+    assert all("review" not in seg for seg in decision.split_plan)
+    assert "白名单" in decision.recommended_action
+
+
+def test_true_too_long_single_segment_still_dropped():
+    """T2 真·超长单段集（拆分不可构造）保持硬损坏剔除。"""
+    dataset = _StubDataset(
+        _meta_rows([{"episode_index": 1, "length": 500, "from": 0.0, "to": 500 / FPS}]),
+        {1: np.arange(500)},
+    )
+    res = EpisodeResult(1, 500, reasons=["frame_count_abnormal"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "drop"
+
+
+def test_mismatched_segment_lengths_still_dropped():
+    """T3 meta 谎报段长（段长和 != 物理帧数）时拆分不可构造，保持剔除。"""
+    dataset = _StubDataset(
+        _meta_rows([
+            {"episode_index": 1, "length": 80, "from": 0.0, "to": 80 / FPS},
+            {"episode_index": 1, "length": 80, "from": 40.0, "to": 120 / FPS},
+        ]),
+        {1: np.concatenate([np.arange(100), np.arange(100)])},
+    )
+    res = EpisodeResult(1, 200, reasons=["frame_count_abnormal"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "drop"
+
+
+def test_allowlist_blocks_rejudge_when_other_hard_code_present():
+    """T6 白名单是显式集合：frame_count(too_many) + 任一真硬损坏码 → 照旧 drop。"""
+    dataset = _take_dataset([50, 50])
+    res = EpisodeResult(1, 100, reasons=["frame_count_abnormal", "static_episode"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "drop"
+    assert "硬损坏" in decision.recommended_action
+
+
+def test_flagged_segment_marked_for_review_not_whole_release():
+    """T7 拆分计划可构造但某段自身含局部缺陷证据：该段标记 review，其余段照拆。"""
+    dataset = _take_dataset([50, 50, 50])
+    res = EpisodeResult(1, 150, reasons=["frame_count_abnormal", "state_jump"],
+                        details={"frame_count_abnormal": {"direction": "too_many"},
+                                 "state_jump": {"spike_frames": [55]}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "repair"
+    assert decision.repair == "split"
+    assert decision.split_plan[1].get("review") == "state_jump"
+    assert "review" not in decision.split_plan[0]
+    assert "review" not in decision.split_plan[2]
+
+
+def test_all_segments_flagged_whole_episode_review():
+    """每段都含局部缺陷证据时不自动拆，整集转人工复核。"""
+    dataset = _take_dataset([50, 50])
+    res = EpisodeResult(1, 100, reasons=["frame_count_abnormal", "state_jump"],
+                        details={"frame_count_abnormal": {"direction": "too_many"},
+                                 "state_jump": {"spike_frames": [10, 60]}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "review"
+
+
+def test_segment_guard_too_many_segments_goes_review():
+    """段数兜底：超过 SPLIT_MAX_SEGMENTS 即使三样吻合也转人工复核。"""
+    dataset = _take_dataset([20] * 12)
+    res = EpisodeResult(1, 240, reasons=["frame_count_abnormal"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "review"
+    assert "段数" in decision.note
+
+
+def test_segment_guard_length_ratio_goes_review():
+    """段长比兜底：最长段/最短段超限时转人工复核（合采与乱采形态接近）。"""
+    dataset = _take_dataset([20, 120])
+    res = EpisodeResult(1, 140, reasons=["frame_count_abnormal"],
+                        details={"frame_count_abnormal": {"direction": "too_many"}})
+    decision = decide(_with_peers(res), dataset=dataset)[1]
+
+    assert decision.disposition == "review"
+    assert "最长段/最短段" in decision.note
+
+
 def _add_video_feature(root, windows: dict[int, tuple[float, float]]) -> None:
     info_path = root / "meta" / "info.json"
     info = json.loads(info_path.read_text(encoding="utf-8"))

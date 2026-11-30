@@ -64,8 +64,16 @@ def manual_clean(
     kept, empty_warnings = _surviving_episodes(dataset, kept, trim_plan)
     warnings.extend(empty_warnings)
 
-    # 输出计划：普通 episode 一行；meta 多段的 episode 按段拆成多行（新编号连续）
-    output_plan = _build_output_plan(kept, split_plan)
+    # 输出计划：普通 episode 一行；meta 多段的 episode 按段拆成多行（新编号连续）。
+    # 拆分改判里 policy 标记 review 的段不进计划（不写入产物、不占编号），
+    # 血缘随 CleaningResult 落盘供人工复核。
+    output_plan, review_segments = _build_output_plan(kept, split_plan)
+    for record in review_segments:
+        warnings.append(
+            f"episode {record['source_episode']} 第 {record['seg']} 段"
+            f"（源帧 {record['frames'][0]}–{record['frames'][1]}）含局部缺陷"
+            f"（{record['review']}），未写入产物，转人工复核"
+        )
 
     # 1) 视频窗口（裁帧同步收窄；拆分取该段 meta 行；收窗按真实帧数重算 to）
     windows = _collect_video_windows(
@@ -124,6 +132,7 @@ def manual_clean(
         kept_episodes=len(output_plan),
         episode_index_map=ep_index_map,
         warnings=warnings,
+        review_segments=review_segments,
     )
     LOG.info("清洗完成：%d -> %d 个 episode（修复 %d 个），写入 %s",
              len(dataset.episode_indices), len(output_plan), len(repaired), out_root)
@@ -132,20 +141,36 @@ def manual_clean(
 
 def _build_output_plan(
     kept: list[int], split_plan: dict[int, list[dict[str, Any]]]
-) -> list[dict[str, Any]]:
-    """按 kept 顺序生成输出 episode 计划；多段 episode 每段占一行。"""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """按 kept 顺序生成输出 episode 计划；多段 episode 每段占一行。
+
+    拆分改判里被 policy 标记 review 的段（split_plan 项带 review 键）不进
+    写入计划也不占编号——它们绝不能静默进入训练产物。返回值第二项是这些
+    段的血缘记录（源集 / 段号 / 源帧区间 / 标记依据），随 CleaningResult 落盘。
+    """
     plan: list[dict[str, Any]] = []
+    review_segments: list[dict[str, Any]] = []
     for old in kept:
         segments = split_plan.get(old)
         if segments:
+            start = 0
             for seg_index, segment in enumerate(segments):
-                plan.append({
-                    "new": len(plan), "old": int(old), "seg": seg_index,
-                    "length": int(segment["length"]),
-                })
+                length = int(segment["length"])
+                if segment.get("review"):
+                    review_segments.append({
+                        "source_episode": int(old), "seg": seg_index,
+                        "frames": [start, start + length], "length": length,
+                        "review": str(segment["review"]),
+                    })
+                else:
+                    plan.append({
+                        "new": len(plan), "old": int(old), "seg": seg_index,
+                        "length": length,
+                    })
+                start += length
         else:
             plan.append({"new": len(plan), "old": int(old), "seg": None, "length": None})
-    return plan
+    return plan, review_segments
 
 
 def copy_untouched(dataset: LeRobotDatasetView, out_root: Path, *, overwrite: bool) -> CleaningResult:

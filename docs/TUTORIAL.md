@@ -85,15 +85,15 @@ G:\Lerobot\
 │   ├── tuning.py              # 学习笔记：从人工复核提炼阈值建议
 │   ├── card.py                # 简历生成器：报告浓缩成数据集卡片
 │   └── parallel.py            # 并发调度器：多进程执行与结果归并
-├── adapters/                  # 可选上游适配器：ROS Bag / 动捕 CSV → 标准格式
+├── adapters/                  # 可选上游适配器：ROS Bag / 动捕 CSV → 标准格式；模拟采集包 → v3
 ├── verticals/gait_unit/       # 光捕第二产线（与主线零依赖）
 ├── ui/                        # 网页 Dashboard
 ├── evaluation/                # A/B 实验、DiD 复算、论文图表（含 kaggle_ab/）
 ├── artifacts/                 # 运行产物归档（outputs_*/exports_*，已 gitignore）
-├── tools/                     # 周边工具：演示脏数据、数据盘点、效果分析
+├── tools/                     # 周边工具：演示脏数据、模拟采集包、数据盘点、效果分析
 ├── config/default.yaml        # 默认配置文件（与 config.py 内置默认一一对应）
 ├── LICENSE                    # Apache-2.0 许可证
-└── tests/                     # 439 个自动化测试
+└── tests/                     # 436 个自动化测试
 ```
 
 ### 1.4 产出目录树（运行后生成）
@@ -120,7 +120,7 @@ outputs/
 2. **[1/8] `loader.py`** 收衣登记：读说明书、读吊牌、把 parquet 读成大表。顺带两件事：`schema.py` 查摆放合规；两套集号对不上时尝试自动对齐（证据不足则标记「无法对齐」，拒绝瞎猜）。**损坏文件不中断，记账跳过**。
 3. **[2/8] `validator/`** 体检：`context.py` 用数据自身分布推导阈值（自适应），`rules.py` 逐集跑 13+ 条规则，每条结论带证据（第几帧、超了多少）。视频检查交给 `probes.py` 调 ffmpeg。三种跑法：串行 / 流式 / 多进程——结论必须一致。
 4. **`baseline.py`** 划掉白名单里的已确认误报。
-5. **[3/8] `policy.py`** 分诊：四档处置。人工复核 CSV（`--overrides`）在这里覆盖机器判定。保险丝：单规则命中 ≥95% → 熔断降级复核。
+5. **[3/8] `policy.py`** 分诊：四档处置。人工复核 CSV（`--overrides`）在这里覆盖机器判定。保险丝：单规则命中 ≥95% → 熔断降级复核；孤立多 take 的帧数异常走显式白名单改判为拆分。
 6. **[4/8] `reporter.py`** 开小票：`quality_report.json` + `review_queue.csv` + 终端摘要。
 7. **[5/8] `cleaner/`** 动手洗：删报废、裁首尾坏帧、重建时间轴、重算统计量。**先写暂存目录，校验通过才改名发布**。原数据集全程只读。
 8. **[6/8] `pointcloud/`** 特护线：逐帧流式检查 8 条几何规则。
@@ -199,7 +199,8 @@ outputs/
 - **接口**：`decide()`、`read_overrides()`、`write_review_queue()`、`summarize()`。
 - **设计一：可修复性写在 policy 不写在 validator**。「这个事实能不能修」是业务决定，会随认知变化；规则本身不动。
 - **设计二：三层防误删保险丝**：① 软规则（state_jump）配成 error 也不许自动删；② 单规则命中 ≥95% → 全部降级复核（八成是元数据错了）；③ 整体剔除超 80% → 熔断。类比：95% 的衣服有污渍，正确反应是怀疑检测探头坏了，不是全扔。
-- **设计三：人工复核回灌**。导出 CSV → 人填一列 → `--overrides` 读回覆盖并留痕。质检从「一次性脚本」变成「流程的一环」。
+- **设计三：硬损坏的显式白名单改判**。孤立多 take 集会被 `frame_count_abnormal(too_many)` 判硬损坏，但 meta 段长与物理回退点吻合时，policy 会改判为 `repair(split)`；只有 `frame_count_abnormal` 在 `SPLIT_REJUDGE_HARD_CODES` 里，其余硬损坏码照旧剔除。拆分还有三道兜底：段数 ≤10、最长/最短段比 ≤5、含局部缺陷的段转人工复核且不入产物。
+- **设计四：人工复核回灌**。导出 CSV → 人填一列 → `--overrides` 读回覆盖并留痕。质检从「一次性脚本」变成「流程的一环」。
 
 ### 2.4 `cleaner/` —— 洗衣车间（唯一有写权限的地方）
 
@@ -493,9 +494,9 @@ def _reconcile_episode_ids(
 
 ### 3.3 `_decide_one` 与 `_rewrite_frames`（分诊与手术）
 
-位置：`pipeline/policy.py`（126-164 行）/ `pipeline/cleaner/manual.py`（348-389 行）。
+位置：`pipeline/policy.py`（291 行起）/ `pipeline/cleaner/manual.py`（551 行起）。
 
-#### 主角一：`_decide_one` —— 五级决策瀑布
+#### 主角一：`_decide_one` —— 七级决策瀑布
 
 **一句话作用**：把一个 episode 的体检结论走一遍优先级瀑布，落进四档之一。
 
@@ -511,23 +512,24 @@ def _reconcile_episode_ids(
     if trim and set(res.reasons) <= {"nan_state", "nan_action"}:   # 子集判断！
         ...
 
-    # 第 2 级：能修的修（病种全部在 REPAIR_ACTIONS 清单里）
-    if all(code in REPAIR_ACTIONS for code in res.reasons):
-        repair = REPAIR_ACTIONS[res.reasons[0]]
-
-    # 第 3 级：error → drop，软规则逃生门
-    if severity == "error":
-        soft = [c for c in res.reasons if (RULE_MAP.get(c) and RULE_MAP[c].tier == "soft")]
-        if soft:
-            return Decision(..., "review", ...)     # 软规则不自动剔除
+    # 第 2 级：硬损坏 error
+    #   2a. frame_count(too_many) 且白名单/计划可构造 → repair(split)
+    #   2b. 其余 → drop
+    hard = sorted(set(res.reasons) & HARD_DROP_CODES)
+    if hard and severity == "error":
+        ...
         return Decision(..., "drop", ...)
 
-    # 第 4 级：info → keep 仅记录
-    # 第 5 级：warning → review（或 --on-review drop 显式剔除）
+    # 第 3 级：结构损坏 → split / window
+    # 第 4 级：纯可修复项 → timestamps / index
+    # 第 5 级：info → keep 仅记录
+    # 第 6 级：软规则 → review（永不自动删）
+    # 第 7 级：error / warning → drop / review（或 --on-review drop）
 ```
 
 - **第 1 级双条件**：`trim` 存在（坏帧全在首尾、占比不超限；state/action 取 max 合并——裁到两者都干净）+ **子集判断**——病种必须只有 NaN。如果同时还报 `frame_mismatch`，裁帧会让错位更严重。治你的病之前，先确认你没有别的病。
-- **第 3 级**：`RULE_MAP.get(c)` 防御性查表——动态加的结论（video_probe_error）不在表里，下标会 KeyError。表查询永远 .get + 兜底。软规则即便配成 error 也只 review——删数据不可逆，error 级别不等于有把握。
+- **第 2 级白名单口**：硬损坏默认 drop，但 `frame_count_abnormal(too_many)` 且 meta 多段与物理回退点吻合时，改判为 `repair(split)`；白名单是显式集合，段数 >10、最长/最短段比 >5、或全部段含局部缺陷证据时转 `review`。
+- **第 7 级**：`RULE_MAP.get(c)` 防御性查表——动态加的结论（video_probe_error）不在表里，下标会 KeyError。表查询永远 .get + 兜底。软规则即便配成 error 也只 review——删数据不可逆，error 级别不等于有把握。
 - **`on_review` 开关**：批量删除必须是用户显式命令行决定，不能是默认行为。
 - **个体决策后、集体守卫前**：两个熔断（95% 单规则 / 80% 总量）在所有个体决策之后统一跑——局部决策、全局否决。
 - `Decision.source` 字段留痕：rule / override / systemic-guard——每条决定记住「我是谁拍板的」。

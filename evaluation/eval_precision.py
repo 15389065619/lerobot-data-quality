@@ -19,6 +19,9 @@
         --full-labels full_labels.csv
 
 标注取值只有三种：true_positive / false_positive / unknown（预填值，统计时跳过）。
+
+合成数据的自动打分（查全/查准/处置正确性/切分误差，对照 ground_truth.json）
+在 tools/sim_acquisition.py --score；本脚本管的是真实数据的「人工标注」口径。
 """
 
 from __future__ import annotations

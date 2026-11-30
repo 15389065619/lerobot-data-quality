@@ -13,19 +13,28 @@
     └── videos/<camera>/chunk-000/file-000.mp4, file-001.mp4
 
 注入的异常（可通过 --seed 复现）见 ANOMALY_PLAN。
+
+与 tools/sim_acquisition.py 的分工：那个生成「采集原始格式包」（动捕 csv/ndjson
+双流 + 第一视角视频，再经 adapters/sim_acquisition.py 转 v3），本脚本直写 v3、
+不经过采集层。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from tools.v3_writer import VideoEncoder, compute_stats, frames_table  # noqa: E402
 
 FPS = 30
 JOINTS = 7
@@ -126,7 +135,7 @@ def main() -> int:
                 }
             )
             global_index += n
-        table = _frames_table(rows)
+        table = frames_table(rows)
         pq.write_table(table, root / f"data/chunk-000/file-{gi:03d}.parquet")
 
         for ep in eps:
@@ -190,6 +199,14 @@ def main() -> int:
     )
 
     # meta/info.json + stats.json
+    state_all = np.concatenate([frames_by_ep[e]["state"] for e in range(args.episodes)])
+    action_all = np.concatenate([frames_by_ep[e]["action"] for e in range(args.episodes)])
+    stats = compute_stats(state_all, action_all)
+    # 模拟「stats.json 没跟着数据更新」：这是真实数据集里最坑的问题，
+    # 训练时归一化整体偏移，loss 看着正常但策略学不动。
+    for key in stats:
+        stats[key]["mean"] = [round(v * 1.15 + 0.02, 6) for v in stats[key]["mean"]]
+        stats[key]["std"] = [round(v * 1.3, 6) for v in stats[key]["std"]]
     total_frames = sum(len(frames_by_ep[e]["state"]) for e in range(args.episodes))
     info = {
         "codebase_version": "v3.0",
@@ -222,7 +239,7 @@ def main() -> int:
     }
     (root / "meta/info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
     (root / "meta/stats.json").write_text(
-        json.dumps(_compute_stats(frames_by_ep, args.episodes), indent=2), encoding="utf-8"
+        json.dumps(stats, indent=2), encoding="utf-8"
     )
 
     _print_summary(root, args.episodes, total_frames, lengths)
@@ -272,19 +289,6 @@ def _make_episode(ep: int, n: int, rng: np.random.Generator, fps: int) -> dict:
     return {"state": state, "action": action, "task_index": task_index, "task": task}
 
 
-def _frames_table(rows: list[dict]) -> pa.Table:
-    """把多个 episode 的列拼成一张 arrow 表，向量列用 fixed_size_list<float32>。"""
-    vec_type = pa.list_(pa.float32(), JOINTS)
-    cols: dict[str, pa.Array] = {}
-    cols["observation.state"] = pa.array(
-        [v for r in rows for v in r["observation.state"]], type=vec_type
-    )
-    cols["action"] = pa.array([v for r in rows for v in r["action"]], type=vec_type)
-    for key in ("timestamp", "frame_index", "episode_index", "index", "task_index"):
-        cols[key] = pa.array(np.concatenate([r[key] for r in rows]))
-    return pa.table(cols)
-
-
 def _make_video_frames(cam_idx: int, ep: int, n: int, rng: np.random.Generator) -> np.ndarray:
     """合成一帧帧「移动的方块」，保证肉眼可区分不同 episode。"""
     if ANOMALY_PLAN.get(ep, (None, ""))[0] == "blank_video":
@@ -306,40 +310,13 @@ def _make_video_frames(cam_idx: int, ep: int, n: int, rng: np.random.Generator) 
 
 def _write_mp4(frames: np.ndarray, path: Path, fps: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "ffmpeg", "-y", "-v", "error",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{IMG_W}x{IMG_H}", "-r", str(fps),
-        "-i", "-",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart", str(path),
-    ]
-    proc = subprocess.run(cmd, input=frames.tobytes(), capture_output=True)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg 写入失败 {path}: {proc.stderr.decode('utf-8', 'ignore')[-400:]}")
-
-
-def _compute_stats(frames_by_ep: dict[int, dict], episodes: int) -> dict:
-    state = np.concatenate([frames_by_ep[e]["state"] for e in range(episodes)], axis=0)
-    action = np.concatenate([frames_by_ep[e]["action"] for e in range(episodes)], axis=0)
-    out = {}
-    for key, arr in (("observation.state", state), ("action", action)):
-        finite = arr[np.isfinite(arr).all(axis=1)]
-        out[key] = {
-            "mean": np.round(finite.mean(axis=0), 6).tolist(),
-            "std": np.round(finite.std(axis=0), 6).tolist(),
-            "min": np.round(finite.min(axis=0), 6).tolist(),
-            "max": np.round(finite.max(axis=0), 6).tolist(),
-            "q01": np.round(np.quantile(finite, 0.01, axis=0), 6).tolist(),
-            "q10": np.round(np.quantile(finite, 0.10, axis=0), 6).tolist(),
-            "q50": np.round(np.quantile(finite, 0.50, axis=0), 6).tolist(),
-            "q90": np.round(np.quantile(finite, 0.90, axis=0), 6).tolist(),
-            "q99": np.round(np.quantile(finite, 0.99, axis=0), 6).tolist(),
-        }
-        # 模拟「stats.json 没跟着数据更新」：这是真实数据集里最坑的问题，
-        # 训练时归一化整体偏移，loss 看着正常但策略学不动。
-        out[key]["mean"] = [round(v * 1.15 + 0.02, 6) for v in out[key]["mean"]]
-        out[key]["std"] = [round(v * 1.3, 6) for v in out[key]["std"]]
-    return out
+    enc = VideoEncoder(path, size=(IMG_W, IMG_H), fps=fps, input_pix_fmt="rgb24", crf=23)
+    if not enc.use_ffmpeg:
+        # opencv 回退按 BGR 解释输入，rgb24 帧会被静默红蓝互换；宁可显式失败
+        raise RuntimeError("写入 mp4 需要 ffmpeg（opencv 回退会静默红蓝互换）")
+    for frame in frames:
+        enc.write(frame)
+    enc.close()
 
 
 def _print_summary(root: Path, episodes: int, total_frames: int, lengths: dict[int, int]) -> None:
