@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-472%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-477%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -89,7 +89,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 |---|---|
 | 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗；不可修复帧用同 episode 最近好帧占位，保持与视频、state 行对齐 |
 | 数据源适配 | `adapters/`：ROS Bag（`.bag` / rosbag2 / `.mcap`，`pip install lerobot-data-quality[rosbag]`）、FZMotion 动捕 CSV、MotionDecode G1 轨迹 CSV |
-| 光捕第二产线 | `verticals/gait_unit/`：两级 IR、三层 Tier 规则，LAFAN1 全库校准 |
+| 光捕第二产线 | `verticals/gait_unit/`：两级 IR、三层 Tier 规则，LAFAN1 全库校准；`lerobot-data-quality-bvh` 可直接扫描 BVH 目录出质检报告 |
 | Web Dashboard | `python ui/dashboard_server.py --dataset_path ... --output_dir ... --open`，按档位过滤、多维曲线、视频拖动预览 |
 | 训练前预检 | `precheck(path, strict=True)` 只读拦截，有 drop 级 episode 抛 `DirtyDatasetError` |
 | 版本管理 | `python -m pipeline.versions commit / restore / log / diff`，内容寻址快照，回滚默认 dry-run |
@@ -123,11 +123,29 @@ python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --retry-failed
 
 每批跑一次只读质检（默认跳过清洗与出图），按 `accepted / needs_review / rejected / failed` 写队列指针，`ingest_ledger.jsonl` 为 append-only 记录。批次指纹保证重复投递不重跑；坏批不阻断后续批，有失败批时退出码 6。accepted 只产清单与报告，不物理合并数据——合并交给官方 `lerobot-edit-dataset`。
 
+### BVH 光捕数据集质检
+
+递归扫描目录下所有 `*.bvh`，解析骨骼层级与逐帧运动，跑骨架/空间规则并输出 JSON：
+
+```bash
+lerobot-data-quality-bvh \
+  --source data/external/lafan1_resolved/extracted/bvh \
+  --out reports/gait/lafan1_bvh_report.json \
+  --scale 0.01                                  # LAFAN1 源单位是厘米
+```
+
+- 骨架规则：时间戳缺口/重复、关节旋转超限、骨长漂移
+- 空间规则：脚底打滑、腾空；传 `--ground-z` 才跑穿地，不传不造假警报
+- 足端关节缺省自动识别（排除 toe 与 End Site，必须恰好两个），识别不稳时跳过空间规则并留痕；可用 `--feet LeftFoot,RightFoot` 指定
+- `--up-axis y|z` 声明垂直轴，`--max-files N` 先跑子集
+- 退出码：`0` 干净、`6` 有 findings/结构错误/解析失败、`2` 目录或参数错误；`--allow-findings` 只让解析错误报红
+- 真实干净数据自身会有基线 findings（步态拐点、摆动期），报告只留证据，处置交给 policy/人
+
 开发与测试：
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 472 passed
+python -m pytest tests      # 477 passed
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
