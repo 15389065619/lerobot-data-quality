@@ -472,6 +472,9 @@ def check_state_jump(
         ref_source=ref_source,
         worst_frame=kept[worst_pos][0],
         worst_dim=kept[worst_pos][1],
+        # 只记录真实突跳的物理帧（diff 索引 +1），不含已转去 state_wrap 的
+        # ±π 卷绕帧——那不是缺陷，不能混进跳变证据
+        spike_frames=sorted({int(f) + 1 for f, _ in kept}),
         note="state 单帧突跳，疑似追踪丢失/重置/瞬移，需人工确认",
         examples=[
             {"frame": f, "dim": d, "delta": round(float(scan.deltas[f, d]), 4),
