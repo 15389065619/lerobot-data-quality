@@ -9,8 +9,8 @@
 
 限位表 = config/g1_29dof_limits.json（派生资产，入 git），由
 data/external/g1_description/g1_29dof.urdf（Unitree 官方公开 URDF，
-本体不入 git）解析生成。派生脚本见 2026-11-20 会话记录；表内
-_provenance 记录来源与日期。
+本体不入 git；测试用副本在 tests/assets/）解析生成。派生脚本见
+2026-11-20 会话记录；表内 _provenance 记录来源与日期。
 
 通道映射契约：MotionDecode 通道名 = "dof_" + URDF 关节名 + "(rad)"。
 限位单位 = rad（URDF 原生）。

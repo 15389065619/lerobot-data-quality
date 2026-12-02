@@ -235,7 +235,7 @@ def test_partial_run_does_not_write_manifest(normal_dataset, tmp_path):
     assert not (out / "quality_manifest.json").exists()
 
 
-# ------------------------------------------------------------- run_summary
+# run_summary
 
 
 def test_run_summary_written_on_success(normal_dataset, tmp_path):

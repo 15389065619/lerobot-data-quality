@@ -33,7 +33,7 @@ def _actions(episodes: dict[int, dict]) -> np.ndarray:
     return np.vstack([np.asarray(spec["action"], dtype=np.float64) for _, spec in sorted(episodes.items())])
 
 
-# ------------------------------------------------------------------ 统计量正确性
+# 统计量正确性
 def test_accumulator_matches_frame_level_numpy(tmp_path):
     episodes = {
         0: smooth_episode(30, seed=1),
@@ -67,7 +67,7 @@ def test_episode_contributions_sum_to_total_sse(tmp_path):
     assert shares == pytest.approx(summary["sse"], rel=1e-6)
 
 
-# ------------------------------------------------------------------ 跨分片跳变
+# 跨分片跳变
 def _split_at(path: Path, row: int, first: Path, second: Path) -> None:
     table = pq.read_table(path)
     pq.write_table(table.slice(0, row), first)
@@ -97,7 +97,7 @@ def test_delta_across_parquet_files_is_counted(tmp_path):
     assert summary["episodes"] == 1
 
 
-# ------------------------------------------------------------------ 归因前提
+# 归因前提
 def _prepare_identity_pair(tmp_path, scale: float = 1.0) -> tuple[Path, Path]:
     episodes = {ep: smooth_episode(25, offset=ep * 0.3, seed=ep) for ep in range(3)}
     raw = build_dataset(tmp_path / "raw", episodes)
@@ -140,7 +140,7 @@ def test_missing_mapping_refuses_attribution(tmp_path):
     assert "无法确定" in str(exc.value)
 
 
-# ------------------------------------------------------------------ 渲染口径
+# 渲染口径
 def test_render_states_increase_instead_of_dropping(tmp_path):
     """方差变大时必须照实写「上升」，不能套「方差降低 X%」的模板。"""
     raw, cleaned = _prepare_identity_pair(tmp_path, scale=2.0)
@@ -166,7 +166,7 @@ def test_inject_replaces_existing_block(tmp_path):
     assert "旧内容" in text  # 手写部分不能被覆盖
 
 
-# ------------------------------------------------- 代理模式（无语清洗产物）
+# 代理模式（无语清洗产物）
 def _write_report(tmp_path: Path, raw: Path, dropped: list[int], *, trim: int = 0, repair: int = 0) -> Path:
     payload = {
         "dataset": {"path": str(raw)},
@@ -244,7 +244,7 @@ def test_proxy_render_marks_repair_as_not_measured(tmp_path):
     assert "--proxy-from-kept" in section  # 复现命令要能照抄
 
 
-# ------------------------------------------------- 代理模式（无语清洗产物）
+# 代理模式（无语清洗产物）
 def _write_report(tmp_path: Path, raw: Path, dropped: list[int], *, trim: int = 0, repair: int = 0) -> Path:
     payload = {
         "dataset": {"path": str(raw)},
@@ -322,7 +322,7 @@ def test_proxy_render_marks_repair_as_not_measured(tmp_path):
     assert "--proxy-from-kept" in section  # 复现命令要能照抄
 
 
-# --------------------------------------------- 离散维（夹爪）不能算跳变
+# 离散维（夹爪）不能算跳变
 def _with_gripper(spec: dict, n: int) -> dict:
     """把第 3 维换成 ±1 的二值夹爪通道：每次开合 |Δ|=2，是正常控制指令。"""
     action = np.asarray(spec["action"], dtype=np.float32).copy()
@@ -362,7 +362,7 @@ def test_ignore_dims_overrides_detection(tmp_path):
     assert summary["over_threshold"] == 0
 
 
-# --------------------------------------------- 离散维（夹爪）不能算跳变
+# 离散维（夹爪）不能算跳变
 def _with_gripper(spec: dict, n: int) -> dict:
     """把第 3 维换成 ±1 的二值夹爪通道：每次开合 |Δ|=2，是正常控制指令。"""
     action = np.asarray(spec["action"], dtype=np.float32).copy()

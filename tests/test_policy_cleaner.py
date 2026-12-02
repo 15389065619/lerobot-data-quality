@@ -12,6 +12,7 @@ import pytest
 
 from pipeline import cleaner as cleaner_mod
 from pipeline import policy as policy_mod
+from pipeline.cleaner.manual import _build_output_plan
 from pipeline.config import load_config
 from pipeline.loader import load_dataset
 from pipeline.reporter import build_report
@@ -515,3 +516,21 @@ def test_trim_branch_when_all_nan_trimmable():
     assert d.disposition == "repair"
     assert d.repair == "trim"
     assert d.trim == {"head_frames": 2, "tail_frames": 1}
+
+
+def test_build_output_plan_excludes_review_segments():
+    """review 标记的拆分段不进写入计划、不占编号，血缘记录帧区间。"""
+    split_plan = {3: [
+        {"length": 50, "videos": {}},
+        {"length": 50, "videos": {}, "review": "state_jump"},
+        {"length": 50, "videos": {}},
+    ]}
+    plan, review_segments = _build_output_plan([2, 3], split_plan)
+
+    assert [(it["new"], it["old"], it["seg"]) for it in plan] == [
+        (0, 2, None), (1, 3, 0), (2, 3, 2),
+    ]
+    assert review_segments == [{
+        "source_episode": 3, "seg": 1, "frames": [50, 100],
+        "length": 50, "review": "state_jump",
+    }]

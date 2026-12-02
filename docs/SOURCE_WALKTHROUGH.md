@@ -259,16 +259,40 @@ for ci in range(chunks):
 
 ### 3.7 `iter_frame_chunks`
 
-流式模式的分片迭代器：
+流式模式的分片迭代器，核心在 `pipeline/loader.py`：
 
 ```python
-for path in dataset.data_files:
-    table = pq.read_table(path, columns=wanted,
-                          filters=[("episode_index", "in", sorted(keep)])
-    yield table.to_pandas()
+for path in dataset.data_files:              # ① 一次只打开一个 parquet
+    file_wanted = wanted
+    if wanted is not None:
+        names = set(pq.ParquetFile(path).schema_arrow.names)  # ② 有的 v3 缺列，按文件真实 schema 过滤
+        file_wanted = [c for c in wanted if c in names]
+
+    if keep is not None:
+        table = pq.read_table(                         # ③ 列裁剪 + 行组谓词下推
+            path,
+            columns=file_wanted,
+            filters=[("episode_index", "in", sorted(keep))],   # 只取需要的 episode 行
+        )
+    else:
+        table = pq.read_table(path, columns=file_wanted)
+
+    df = table.to_pandas()                    # ④ 此刻内存里只有「这一个文件」的数据
+    df[SOURCE_COL] = str(path)
+    yield df                                  # ⑤ 交出去处理
+    # ⑥ 下一轮 path 时 df / table 被重新绑定，引用计数归零，内存立刻释放
 ```
 
-只读当前文件需要的列，内存峰值约等于单个 parquet 文件；`filters` 让 pyarrow 在 row group 级别裁剪，不把整文件解压进内存。
+逐行说明：
+
+- **①** `data_files` 是启动时枚举好的文件清单，循环本身不占内存。
+- **②** 先读 parquet 的 schema（几十 KB），把调用方要的列与实际存在的列求交集，避免「请求不存在的列」直接报错。
+- **③** 两个省内存的关键：`columns=` 只读需要的列（图像 / 点云列根本不读）；`filters=` 交给 pyarrow 做行组跳过，连解码都不做。老版本 pyarrow 不支持 filter 时会退化，但列裁剪仍然保留。
+- **④** 这里才把 Arrow 表转成 pandas，且只转当前文件。
+- **⑤** `yield` 是生成器：调用方处理完一块，控制权回到这里继续下一个文件，不会预先攒一个全量列表。
+- **⑥** 这是「数据在哪被丢掉」的最终答案：没有任何显式 `del`，靠的是**变量重绑定 + CPython 引用计数**。`df` 被下一轮赋值覆盖 → 旧 DataFrame 引用计数归零 → 立即回收。
+
+内存峰值约等于单个 parquet 文件；`filters` 让 pyarrow 在 row group 级别裁剪，不把整文件解压进内存。
 
 ### 3.8 schema 契约审计（schema.py）
 
@@ -327,6 +351,34 @@ return str(self.id_reconciliation.get("mode", "native")) != "ambiguous"
 
 为什么不报 error：此时 meta 里根本没有该 episode 的视频窗口，定位必然失败。把它判成"帧数不符/任务缺失"会让**整批数据被误删**；正确语义是"不可评估"。
 
+**对上之后：懒映射，不物理重排**。帧数据里的 `episode_index` 保持原值（0..199），只在访问 meta 时翻译：
+
+```python
+def meta_row(self, episode_index: int) -> pd.Series | None:
+    rows = self.episodes[self.episodes["episode_index"] == self.meta_episode_index(episode_index)]
+    return rows.iloc[0] if len(rows) else None
+```
+
+视频定位、任务文本、`frames_by_episode` 的反向索引都走同一个入口。好处：不复制、不重排、不改源文件，避免「清洗前先改一遍 ID」这种不可逆操作。
+
+**`--max_episodes` 时映射跟着裁剪**。选前 N 集是用数据侧 ID 选的，裁剪 meta 必须先把数据 ID 翻成 meta ID 再过滤，否则又会全落空：
+
+```python
+keep = set(all_eps[:max_episodes])                 # 数据侧 ID
+wanted_meta = {meta_id_map.get(k, k) for k in keep}
+episodes_meta = episodes_meta[episodes_meta["episode_index"].isin(wanted_meta)]
+meta_id_map = {k: v for k, v in meta_id_map.items() if k in keep}   # 同步收缩映射
+```
+
+**映射成功也要留痕**：`_annotate_reconciliation()` 给 `meta_episode_mismatch` 打上 `auto_reconciled=True` 和 `length_agreement` / `video_agreement`，避免读者把已处理的问题当成未处理的阻断项。
+
+**为什么阈值是 0.99 而不是 1.0**：`to_timestamp - from_timestamp` 是浮点秒数，乘 fps 再 `rint` 偶有 ±1 帧误差；0.99 允许约 1% 的舍入抖动，但 200 集里错 2 集以上就会掉到 0.99 以下，仍能拦住系统性错配。
+
+可能被追问的三问：
+
+- 「为什么不用 meta 的 length 反推顺序？」行数相同只能证明长度一致，不能证明顺序；必须叠加视频时间窗这个独立证据。
+- 「映射错了会怎样？」会静默错配任务和视频。所以判定用 `min`、要求 ≥0.99，且样例写进报告，可回溯。
+- 「为什么不在清洗时把 ID 改成一致？」清洗是下游动作，不该承担「修复元数据语义」的职责；改 ID 会破坏与上游标注系统的对应关系，属于不可逆变更。
 
 ### 3.10 meta 重复行冲突（`_meta_duplicate_conflicts`）
 
@@ -757,6 +809,38 @@ Pass 2 直接复用内存模式的 `_validate_non_video`，保证规则和严重
 
 与内存模式**唯一的语义差异**：action 阈值来自采样（默认前 200 个 episode）。样本足够大时 median/MAD 已稳定，且 `resolved_thresholds` 会记录 `basis=...`。
 
+**为什么内存峰值 ≈ 单个文件**。用 `--streaming` 跑 14 GB 数据时，常驻内存由三块组成：
+
+| 组成 | 量级 | 说明 |
+|---|---|---|
+| 当前 parquet 文件 | 一个文件大小 | 处理完即释放，不累积 |
+| 逐集聚合量 | episode 数 × 几十字节 | `counts`、`frames_by_episode`、`fingerprints` |
+| 采样数组 | 最多 200 集 | `streaming.action_sample_episodes` 限制 |
+
+Pass 1 的累加器「只记统计量、不留原始行」：
+
+```python
+counts: dict[int, int] = {}                    # 每集多少行——一个 int
+fingerprints: dict[str, int] = {}              # 重复检测——hash -> 首个 episode
+action_parts: dict[int, list[np.ndarray]] = {} # 只对采样的 200 集保留数组
+```
+
+Pass 2 同理，只存结论不存帧：`results[ep_index]` 存 `EpisodeResult`（原因、阈值、极值），不存 `ep_df`；视频探针也只排任务，不拿帧。
+
+**「数据到底在哪被丢掉」清单**：
+
+1. **列投影**：`columns=` 只读必需列，点云 / 图像列根本不进内存（最大的一刀）。
+2. **谓词下推**：`filters=[("episode_index","in",...)]` 让 pyarrow 跳过无关 row group。
+3. **逐文件分片**：`iter_frame_chunks` 一次只物化一个文件。
+4. **生成器**：`yield` 而非 `return list`，不预聚合。
+5. **变量重绑定**：上一块的 `df/table/chunk/ep_df` 引用计数归零，立即回收。
+6. **采样上限**：action 阈值与 stats 时效只采样前 200 集，不保留全量数组。
+7. **只留结论**：Pass 2 的 `results` 里是 `EpisodeResult`，不是原始帧。
+
+实测同一份 14 GB 数据：pandas 一次性读峰值 2,694 MB、duckdb 1,509 MB、本流水线流式读取 **732 MB**（见 [EVAL.md §8](EVAL.md)）。差距不是「少读了几列」，而是**峰值不随数据集总量增长**。
+
+**诚实边界**：v3 的 parquet 按写入 chunk 切分，通常单文件几十到几百 MB；如果上游把 14 GB 写进**一个** parquet，逐文件策略仍会吃满一个文件的内存。真正的兜底是 `ParquetFile.iter_batches(batch_size=...)`，点云路径就是这么做的（`pipeline/pointcloud/scanner.py`）。另外流式模式牺牲了「随机回看」能力：跨 episode 的全局统计只能靠 Pass 1 的聚合量，不能再随手 `groupby` 全表。
+
 ---
 
 ### 5.6 parallel.py — 并发契约
@@ -784,19 +868,42 @@ workers = max(1, min(int(workers), len(job_list), os.cpu_count() or 1))
 ```
 1. 无 reasons                                   -> keep
 2. 有 trim_plan 且 reasons ⊆ {nan_state, nan_action} -> repair/trim
-3. 所有 reasons ∈ REPAIR_ACTIONS                 -> repair
-4. severity == error                            -> drop
-5. severity == info                             -> keep
-6. severity == warning                          -> review（或 --on-review drop）
+3. 硬损坏且 severity == error
+     3a. frame_count(too_many) 且在拆分白名单内  -> repair/split（三道兜底）
+     3b. 其余                                    -> drop
+4. 纯结构损坏（dataset 可用）                     -> repair/split 或 repair/window
+5. 所有 reasons ∈ REPAIR_ACTIONS                 -> repair(timestamps/index)
+6. severity == info                             -> keep
+7. 全是软规则                                    -> review（永不自动删）
+8. error / warning                              -> drop / review（或 --on-review drop）
 ```
 
 逐步解释：
 
 1. **裁剪优先**：边界坏帧最常见、最值得救，且是唯一"修完仍保留大部分数据"的动作。
-2. **纯可修复项**：`timestamp_not_monotonic → timestamps`、`meta_index_inconsistent → index`。必须 `all(...)`，混一个不可修项就不能整体标 repair。
-3. **error 才 drop**：`nan_action` 中段、`blank_video`、`static_episode` 都无法插值或没有信息量，留着只会污染训练。
-4. **info 只记录**：`timestamp_step_deviation` 是掉帧抖动，不影响可用性。
-5. **warning 交人**：`action_jump` 可能是真实动作突变，机器无法判断。
+2. **硬损坏先判，但留一个显式白名单口**：`nan_action` 中段、`blank_video`、`static_episode` 等仍然整集剔除。唯一例外是 `frame_count_abnormal(too_many)`——孤立多 take 集的全集帧数必然超出按单段分布推导的区间，meta 多段且段长与物理回退点逐段吻合时，它是"可拆分"而不是"拼接失败"。
+3. **结构损坏能修不删**：先按 meta 分段拆分，其次收窄视频窗口，最后重建时间轴/索引。`scale_policy` 可以在超大数据集上把这几类修复降级为剔除/复核。
+4. **纯可修复项**：`timestamp_not_monotonic → timestamps`、`meta_index_inconsistent → index`。必须 `all(...)`，混一个不可修项就不能整体标 repair。
+5. **info 只记录**：`timestamp_step_deviation` 是掉帧抖动，不影响可用性。
+6. **warning 交人**：`action_jump` 可能是真实动作突变，机器无法判断。
+
+### 6.1 拆分改判（`_rejudge_split`）
+
+触发条件（全部满足才尝试）：
+
+- 硬损坏码集合 ⊆ `SPLIT_REJUDGE_HARD_CODES`（当前只有 `frame_count_abnormal`）；
+- `frame_count_abnormal.details.direction == "too_many"`；
+- `dataset` 可用，且 `_split_plan()` 能按「meta 段长 == 物理 frame_index 回退点 == 数据和」构造计划。
+
+白名单是**显式集合**：以后往 `HARD_DROP_CODES` 增码默认不放行，这是安全的默认方向。
+
+三道兜底（任一不过转整集 `review`，不自动拆分）：
+
+1. 段数 > `SPLIT_MAX_SEGMENTS`（10）——合采与乱采形态接近，段太多需人工确认；
+2. 最长段/最短段 > `SPLIT_MAX_LENGTH_RATIO`（5.0）——同上；
+3. 段内含局部缺陷证据：`state_jump` / `action_jump` 的 `spike_frames` 会映射到所在段，`static_episode` 映射到所有段；这些段标 `review`，清洗时不入产物。**全部段都被标记时整集转复核**。
+
+改判结果：`Decision(disposition="repair", repair="split", split_plan=[...])`，`note` 写明改判依据与被标记的段。被标记的段只是"不自动放行"，血缘仍随 `CleaningResult.review_segments` 落盘，人工可追踪。
 
 注意 policy 看到的 `validation` 已经过基线白名单过滤（见 2.4.1），所以 `--accept-baseline` 确认过的误报不会在这里变成 review。
 
@@ -804,9 +911,9 @@ overrides 回灌时做三件事：
 
 - 校验取值合法；
 - 切 `source=override`；
-- **如果改成非 repair，清空 repair/trim**。
+- **如果改成非 repair，清空 repair/trim/split_plan/window_plan**。
 
-最后一条很关键：否则人工把某条改成 `keep`，cleaner 还会按旧 trim 方案去裁帧。
+最后一条很关键：否则人工把某条改成 `keep`，cleaner 还会按旧 trim/拆分方案去动数据。
 
 `summary` 中 `kept_after_cleaning = keep + repair + review`：review 默认不删，所以算"保留"。
 
@@ -886,13 +993,13 @@ assert_safe_output(dataset.root, out_root)
 
 `assert_safe_output()` 拒绝三种配置："输出等于源"、"输出位于源内部"，以及反向的"输出包含源"——`publish_dir` 发布时会把最终路径整体改名成 `.prev-*` 再 `rmtree`，输出目录是源的祖先时，被删掉的就是源数据集本身。
 
-`_parse_dispositions()` 把 `Decision` 归一成四个集合：
+`_parse_dispositions()` 把 `Decision` 归一成六个集合：
 
 ```
-dropped / trim_plan / rebuild_ts / repair_index
+dropped / trim_plan / rebuild_ts / repair_index / split_plan / window_plan
 ```
 
-`repair_index=True` 的条件是 `repair == "index"` 且没有裁帧/时间轴修复；同时 `_has_index_issue(dataset_issues)` 也会置位——全局 index 断裂是数据集级问题，即使没有任何 episode 需要修也要重建。
+`repair_index=True` 的条件是 `repair == "index"` 且没有裁帧/时间轴修复；同时 `_has_index_issue(dataset_issues)` 也会置位——全局 index 断裂是数据集级问题，即使没有任何 episode 需要修也要重建。拆分修复会同时进 `split_plan` 与 `rebuild_ts`：每段都要按 `frame_index/fps` 重建时间轴。
 
 ### 8.2 四条分支
 
@@ -908,19 +1015,22 @@ dropped / trim_plan / rebuild_ts / repair_index
 ### 8.3 `manual_clean` 的执行顺序
 
 ```
-0. _surviving_episodes      （剔除「判定保留但一行都写不出」的 episode）
-1. _collect_video_windows   （裁帧时按 fps 收窄 from/to）
-2. _rewrite_frames          （重写 data parquet + 累计 stats）
-3. _rebuild_videos          （按相机重建 mp4）
-4. rewrite_episodes_meta    （新 episode_index / length / from_index / 视频窗口）
-5. copy_tasks
-6. rewrite_info             （total_episodes / total_frames / splits）
-7. rewrite_stats_streaming  （用第 2 步累计的统计量）
+0.   _surviving_episodes      （剔除「判定保留但一行都写不出」的 episode）
+0.5  _build_output_plan       （普通集一行；多段集按段拆行，review 段不进计划）
+1.   _collect_video_windows   （裁帧时按 fps 收窄 from/to）
+2.   _rewrite_frames          （重写 data parquet + 累计 stats）
+3.   _rebuild_videos          （按相机重建 mp4）
+4.   rewrite_episodes_meta    （新 episode_index / length / from_index / 视频窗口）
+5.   copy_tasks
+6.   rewrite_info             （total_episodes / total_frames / splits）
+7.   rewrite_stats_streaming  （用第 2 步累计的统计量）
 ```
 
 顺序不能换：meta 的 `length` 和 `dataset_from_index` 依赖 `_rewrite_frames` 的返回值；视频窗口依赖 `kept_lengths`。
 
-**第 0 步为什么必须存在**（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L300-L330)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
+**第 0.5 步为什么单独存在**：拆分改判里被 policy 标记 `review` 的段必须"不写入产物、也不算新 episode 编号"，否则局部缺陷会静默进入训练集。`_build_output_plan()` 返回 `(plan, review_segments)`：plan 里的每个正常段占一个新编号；review 段只留下血缘记录（源集 / 段号 / 源帧区间 / 依据），追加到 `CleaningResult.review_segments` 并写 warning。`review_segments` 会随 `quality_cleaning_notes.json` 落盘，人工可据此单独补采或复核。
+
+**第 0 步为什么必须存在**（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L382-L405)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
 
 所以清洗前先算每个 episode 的**实际行数**（`_episode_row_counts`：优先复用已加载的 `frames`，否则只读 `episode_index` 一列），裁完仍为 0 的直接从 `kept` 移除并写 warning。warning 而不是异常——用户需要知道"这一集被剔了"，但不该因此中断。
 
@@ -953,7 +1063,7 @@ timestamp = frame_idx / fps          # 仅对 rebuild_ts 的 episode
 
 **裁帧也必须按整集计数**。原实现每个文件从 0 重新数行，跨文件 episode 的 `total` 只等于单文件内行数，`head <= row_pos < total - tail` 会把第二个文件的行全部判成"超出尾部"而删掉。
 
-修法分两半（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L383-L430)）：
+修法分两半（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L551-L620)）：
 
 - 预扫一遍所有源文件只读 `episode_index` 一列，得到 `episode_totals[new_ep] = 全数据集行数`；
 - `row_pos_counter` 移出文件循环，跨文件累计行内序号。
@@ -1076,6 +1186,8 @@ bbox 对角线 ≈ 0 -> degenerate，提前返回
 重复点比例 / 离群比例 / 越界比例 / 颜色越界
 ```
 
+对应规则码 `pc_non_finite / pc_empty_or_sparse / pc_degenerate / pc_duplicate / pc_outliers / pc_out_of_bounds / pc_color_invalid / pc_temporal_jump`，登记于 `pipeline/pointcloud/types.py` 的 RULES 表（code/label/说明/修复动作四元组，`REPAIRABLE` 集合从表自动生成）。
+
 两个提前返回是有意的：点太少或几何退化时，后续比例统计没有意义（分母太小，任何噪声都是 100%）。
 
 `neighbor_counts()` 按行分块：
@@ -1182,6 +1294,32 @@ if key not in names or "episode_index" not in names or "frame_index" not in name
 
 最后 `_rewrite_pointcloud_stats()` 用 sum/sumsq 增量算 mean/std，分位数沿用旧值——精确分位数需要全量排序，而影响归一化的是 mean/std/min/max。
 
+### 9.7 三个边界条件
+
+**修复后一个点都不剩 → 回退占位，不写空 cell**
+
+`repair_frame()` 可能把整帧过滤空：坏点比例上限只统计 NaN / 离群 / 重复，**不含 `outside_ratio`**——整帧 100% 越界的帧仍判 `repair`，裁剪后 `kept == 0`。清洗器此时不是写 0 点，而是回退到同 episode 的 `last_good`（再退原值），因为 `Array2D` 的定长契约一旦被破坏，下游取 batch 直接崩（[cleaner.py](file:///g:/Lerobot/pipeline/pointcloud/cleaner.py#L142-L159)）。
+
+**"好帧"的判定必须先判 size**
+
+```python
+last_good[ep] = pts if pts.size and np.isfinite(pts).all() else last_good.get(ep, pts)
+```
+
+空矩阵的 `np.isfinite(...).all()` 返回 True（空真）。不先判 `size`，None / 解析失败的 cell 会被登记成"最近好帧"，后续 drop 帧全部复制这个空 cell。
+
+**stats 只重算四个量**
+
+`_rewrite_pointcloud_stats()` 一遍累加 sum / sumsq 算 mean/std，min/max 逐批合并，`count` 写总点数；**分位数沿用旧值**——精确分位数要全量排序，而 LeRobot 归一化只读 mean/std/min/max（[cleaner.py](file:///g:/Lerobot/pipeline/pointcloud/cleaner.py#L261-L314)）。
+
+### 9.8 处置阈值的计算口径
+
+```python
+ratio = max(non_finite_ratio, outlier_ratio + duplicate_ratio)
+```
+
+NaN 与离群点可能是同一批点，三者相加会重复计数；`outside_ratio` 不进这个上限（整帧越界的 0 点回退见 9.7）。`decide()` 先逐帧生成处置，再用人工 `overrides` 统一覆盖；覆盖只改 `disposition` 与 note，不动证据（[policy.py](file:///g:/Lerobot/pipeline/pointcloud/policy.py#L61-L83)）。
+
 ---
 
 ## 10. manifest.py — 增量指纹
@@ -1225,7 +1363,7 @@ reusable_cleaning(): if cleaning["dataset_root"] != payload["dataset_root"]: ret
 
 ## 11. 旁路模块与辅助脚本
 
-主链路之外还有四类模块，它们只读写已有产物，不参与数据正确性判定：
+主链路之外还有五类模块，它们只读写已有产物，不参与数据正确性判定：
 
 ### 11.1 baseline.py — 基线白名单
 
@@ -1270,7 +1408,7 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 
 ### 11.4 export_clean_dataset.py / 其他脚本
 
-- `export_clean_dataset.py`：把清洗产物导出成独立可分发数据集（重算 info/stats、必要时重建 splits）。
+- `export_clean_dataset.py`：读 `quality_report.json`，默认只物理剔除 `disposition == drop`（review/repair 原样保留，需显式 `--drop-review` / `--drop-repair` 才删），`episode_index` / `index` 从 0 连续重排，重算 info/stats、必要时重建 splits，校验视频与 stats 完整性后才算导出成功。
 - `precheck.py`：不跑完整 pipeline 的轻量预检（meta/文件数/体积），用于先判断数据集值不值得跑。
 - `tuning.py`：阈值调参辅助，基于历史报告分布给建议。
 - `generate_report.py`：把 `quality_report.json` 转成人类可读摘要。
@@ -1279,6 +1417,17 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 
 这些脚本失败都不影响主链路的退出码。
 
+### 11.5 合成数据工具链（只用于造靶子，不属于主流程）
+
+三个模块分工明确：
+
+| 模块 | 产出 | 用途 |
+|---|---|---|
+| `tools/v3_writer.py` | `frames_table()` / `compute_stats()` / `VideoEncoder` | 造数公共写盘件；`make_demo_dataset.py` 与 `adapters/sim_acquisition.py` 共用，避免三份同构实现漂移 |
+| `tools/sim_acquisition.py` | 「采集原始格式包」：22 集（14 正常 + A1–A6 + 2 边界），含 tracking txt、mocap csv/ndjson 双流、第一视角 mp4、`episode.json`、`ground_truth.json`、`DATASET_CARD.md` | 模拟真实采集目录，先造原始包再转 v3；`--verify` 自检，`--score <pipeline_out>` 按真值自动打四项分：查全 / 查准 / 处置正确性 / 切分正确性 |
+| `adapters/sim_acquisition.py` | 原始包 → LeRobot v3 | 缺陷原样保留给规则层；行数取三路最短流；`state=[t_x,t_y,t_z,quat_w..z,gripper]`，gripper 二值化；A6 重复动作写成单 episode + 多行 meta，专门喂拆分修复路径；另写米制 `abs_floor: 0.05` 的机器人配置 |
+
+`tools/make_demo_dataset.py` 已改为直写 v3、复用 `v3_writer.py`，并额外把 `stats.json` 的均值改成 `mean×1.15+0.02`、标准差改成 `std×1.3`，用于覆盖「stats 没跟着数据更新」的 `stats_stale` 修复路径。`tests/test_tools_smoke.py` 把四个模块的可导入性钉住，防止只提交一半文件。
 
 ---
 
@@ -1289,7 +1438,7 @@ python -m pipeline.card --report outputs/demo/quality_report.json --out outputs/
 | `intermediate/01_dataset_summary.json` | loader | episodes/frames/schema/video_features |
 | `intermediate/02_validation_result.json` | validator | results/reasons/details/resolved_thresholds/schema_contract |
 | `intermediate/02b_baseline_ignored.json` | baseline | 被白名单摘除的告警（episode/rule/fingerprint） |
-| `intermediate/03_decisions.json` | policy | 每条 episode 的 disposition/repair/trim/source |
+| `intermediate/03_decisions.json` | policy | 每条 episode 的 disposition/repair/trim/split_plan/window_plan/source/note |
 | `quality_report.json` | reporter | summary/checks/episodes/attribution/cleaning/dataset_fingerprint |
 | `review_queue.csv` | policy | 待人工复核项 |
 | `pointcloud_scan_cache.json` | pointcloud | 帧级扫描结果 + envelope + 文件指纹 |
@@ -1347,3 +1496,169 @@ loader 单文件坏 → 标记；validator 单 episode 崩 → 标记；视频�
 | "白名单会让报告少一条" | 告警移入 `ignored_baseline` 并落 `02b_baseline_ignored.json`，仍可追溯 |
 | "同 output_dir 复跑能复用清洗产物" | 清洗缓存绑定 `dataset_root`，换数据集即失效 |
 | "点云缺索引列的文件算损坏" | 分开处理：缺索引列只跳过并 warning，读不出 row group 才算 corrupted |
+
+---
+
+## 16. verticals/gait_unit — 光捕/步态单元
+
+与 `pipeline/` 零代码依赖、零数据格式依赖，只共享设计范式（MAD 自适应阈值、缺陷注入验收、留痕）。数据域是人体骨骼时序，不是 LeRobot 帧表。
+
+### 16.1 分层与落地边界
+
+```
+G0 数据契约：ir.py + adapters/（BVH / MotionDecode / FZMotion / Pico）+ defects.py
+G1 规则引擎：qc_rules/（Tier 1 通道 / Tier 2 限位 / Tier 3 空间）
+G2 修复单元：repair.py（未实现）
+G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
+```
+
+分层的依据是**语义可得性**，不是代码复用：通道级规则只需要 `T×D` 数值；关节限位需要限位表；骨长 / 接触需要 FK 后的三维位置。每一层只承诺自己拿得到的信息。
+
+### 16.2 双 IR：MotionClip 与 GaitClip
+
+| IR | 形状 | 装什么 | 谁产出 |
+|---|---|---|---|
+| `MotionClip` | `(T, D)` + 通道名 | 重定向后的 1-DOF 关节角、根位姿 | MotionDecode CSV |
+| `GaitClip` | `(T, J, 3)` 位置 + `(T, J, 4)` 局部旋转 | 骨骼层级与逐帧几何 | BVH / FZMotion / FK |
+
+为什么不用 DataFrame：骨骼时序是 `(T, J, ·)` 三维张量，二维帧表装不下"每帧 × 每关节 × 多分量"，硬拍平会丢关节名与层级。为什么保留两个 IR：MotionDecode 只有关节角，没有逐关节位置和局部四元数，塞进 `GaitClip` 要伪造字段（[motion.py](file:///g:/Lerobot/verticals/gait_unit/motion.py#L8-L22)）。
+
+`validate_clip()` 只做**结构层**校验，三条刻意放行（[ir.py](file:///g:/Lerobot/verticals/gait_unit/ir.py#L130-L158)）：
+
+- NaN 不是结构错误：marker 遮挡丢点是真实采集现象，留给 G1 规则；
+- 重复时间戳不是结构错误：盖章粗化是质检对象；
+- 只有**时间戳倒退**说明源文件损坏，必须报。
+
+### 16.3 适配器：把四类源收敛到 IR
+
+`parse_bvh()`（[bvh.py](file:///g:/Lerobot/verticals/gait_unit/adapters/bvh.py#L83-L184)）：
+
+- 递归解析 `JOINT { ... }`，`End Site` 也作为叶子关节进 IR（命名 `<父>_end`），骨长规则需要它；
+- `CHANNELS` 的声明顺序就是内旋顺序，四元数按声明顺序左乘；角度从度转弧度；
+- 每帧位置 = 父位置 + 父世界旋转作用于 `OFFSET`，非根关节的 position 通道按 BVH 标准忽略；
+- `scale` 只缩放位置不动旋转；`up_axis` 只写进 `source`，不做坐标变换——垂直轴由下游规则显式读取。
+
+`load_motiondecode_csv()`（[motiondecode.py](file:///g:/Lerobot/verticals/gait_unit/adapters/motiondecode.py#L41-L90)）：
+
+- 列名即语义（`dof_<关节>(rad)`），29 个 dof 与 G1 一一对应；缺根位置列直接报错；
+- 非数值列只有"过半可转数值"才收，否则整列丢弃并 warning；NaN 原样保留。
+
+`load_fzmotion_points()`（[fzmotion.py](file:///g:/Lerobot/verticals/gait_unit/adapters/fzmotion.py#L34-L90)）：
+
+- 长表 → `(T, M, 3)`，marker_id 升序映射为 `marker_000...`；
+- **变化点分帧**而不是 unique 去重：重复时间戳必须保留成独立帧，否则盖章证据被吞；
+- 某帧缺某个 marker → 该位置 NaN；`parents/rotations` 恒为 None，骨骼规则自动标记不适用。
+
+共同契约：适配器只做忠实转换，**缺陷不在加载层裁决**。
+
+### 16.4 三层规则的关键实现
+
+**Tier 1 通道级**（[channel_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/channel_rules.py#L46-L141)）
+
+- `rule_mad_jump`：`z = |x − median| / (1.4826·MAD)`，NaN 不参与统计，`MAD=0` 的通道跳过（否则分母为零产生假警报），常值通道交给 `rule_constant_channel` 单独留痕；
+- `skip_channel_patterns` 用 fnmatch 整条跳过通道——高动态动作里 `root_pos_*` 的"跳变"由动作本身支配，跳过它是 profile 层的决定；
+- `rule_nan_runs` / `rule_constant_channel` / `rule_range_check` 都只产 findings，不给处置。
+
+**Tier 2 关节级**：`load_g1_limits()` 把 URDF 限位表映射成 `dof_*(rad)` 通道；覆盖率不足 29/29 直接抛错，"宁可拒绝也不静默降级"（[limits.py](file:///g:/Lerobot/verticals/gait_unit/limits.py#L28-L61)）。
+
+**Tier 3 空间级**（[spatial_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/spatial_rules.py#L60-L153)）
+
+- `compute_foot_contact`：地面参考 = 各足沿垂直轴的**观测最小值**，自动吸收踝原点到鞋底的未知偏移；垂直轴优先显式 `up`，其次 `source["up_axis"]`（BVH=Y、MotionDecode=Z），最终回落 Z；
+- `rule_foot_skating`：接触期内水平速度 > `speed_max` 判打滑，速度用 `np.gradient` 中心差分；
+- `rule_ground_penetration`：**必须显式给 `ground_z`**。缺省时自动地面就是观测最小值，数学上不存在"低于它"的帧，规则如实返回 skipped 而不是硬造警报；
+- `rule_flight_phase`：双脚同时离地 ≥ 6 帧只做信息留痕——跳/跑的腾空是动作本身，是否异常交给动作类别 profile。
+
+**骨骼级**（[skeleton_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/skeleton_rules.py#L51-L146)）
+
+- 时间戳缺口：`diff > 3 × 正间隔中位数`，并估算缺了几帧；
+- 盖章重复：`diff == 0` 的连续段；
+- 关节旋转超限：`2·acos(clamp(w)) > 170°`，是粗探针，不做逐关节解剖学限位；
+- 骨长漂移：任一骨长偏离自身中位数 > 2%，只抓**局部**漂移——整体平移骨长不变，抓不到。
+
+**点级**（[point_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/point_rules.py#L37-L86)）：marker 缺测占比、marker 位移的 MAD 稳健 Z（`k=8`），任一端 NaN 的步长不参与统计，避免与 dropout 双重报警。
+
+所有规则的 `runs` 一律 `[start, end)` 左闭右开；规则无处置权。
+
+### 16.5 先有靶子再写规则：注入器与基准
+
+`make_clean_clip()` 合成一条恒定骨长的步行基线，四类注入对应真实采集最常见的病（[defects.py](file:///g:/Lerobot/verticals/gait_unit/defects.py#L46-L180)）：
+
+| 注入 | 形态 | 刻意设计的边界 |
+|---|---|---|
+| `inject_drift` | 指定关节子树加全局线性漂移 | `joints=None` 时整条骨架平移，**骨长不变**——它是慢漂移趋势检验的靶子，骨长规则抓不到 |
+| `inject_frame_drop` | 连续 n 帧整体删除 | manifest 记录跨缺口的 `gap_s`，缺口贴边时为 None |
+| `inject_duplicate_stamp` | 时间戳复制前一帧 | 全片交替粗化（Pico 15Hz 盖章 / 30Hz 数据） |
+| `inject_joint_limit` | 目标关节附加 60–120° 旋转 | 需要 `rotations`，点级 IR 直接拒绝 |
+
+`run_benchmark()` 的匹配口径（[benchmark.py](file:///g:/Lerobot/verticals/gait_unit/benchmark.py#L250-L348)）：
+
+- 真值 target = 受影响关节，帧区间必须与 finding 的 runs 有交叠；drift 的子树内任一关节命中都算；
+- **precision 的分母不含底片基线 findings**：真实数据自带的步态拐点也会被标记，它们既非 TP 也非 FP，混进分母会把 precision 压低；
+- `_matches_baseline()` 用"同规则 + 同目标 + 帧距 ≤ 10"解释基线，只有真值没命中且基线也解释不了的才计误报；
+- `calibrate_bvh_categories()` 对 LAFAN1 全库按类别统计"每千帧×关节被标帧数"，作为 profile 分档的数据依据。
+
+### 16.6 profile：k 不能只按误报调
+
+[profiles.py](file:///g:/Lerobot/verticals/gait_unit/profiles.py#L8-L100) 的两层设计来自 LAFAN1 校准的教训：
+
+- 单全局 k 无法同时服务 walk（本底 21/千帧×关节）和 ground（49）；要把本底压到 ≤1 需 walk k=23、fight k=123，稳健 Z≈6 的中等真实缺陷会全部致盲；
+- 所以 **k 保持查全优先（默认 6）**，校准表只用于给复核队列排序；
+- 高动态专门档：`k=10` + 跳过 `root_pos_*`（jump 样本里 root_pos_z 独占 1055/4740 帧，被动作本身支配）。
+
+### 16.7 FK：URDF 到骨架
+
+`load_skeleton()`（[kinematics.py](file:///g:/Lerobot/verticals/gait_unit/kinematics.py#L76-L179)）：
+
+- 先找唯一根链接（不在任何 child 集合里的 parent），多根即报错；
+- BFS 建骨架，锚点 = `[根链接] + 各关节原点`；
+- `origin` / `axis` 是 URDF 规定的空格分隔字符串，不是 `x=/y=/z=` 属性；缺 `axis` 的旋转关节直接拒绝；
+- 旋转关节 = `revolute` / `continuous`，其名字必须与 MotionDecode 的 `dof_*` 通道一一对应。
+
+`fk_motion_clip()`（[kinematics.py](file:///g:/Lerobot/verticals/gait_unit/kinematics.py#L182-L232)）：
+
+- 缺任何一个 required 通道就抛错，**不静默补零**；
+- 逐帧：`q_child = q_parent ⊗ q_origin ⊗ R(axis, angle)`，`p_child = p_parent + q_parent·origin`；
+- 产物 `rotations=None`——FK 只有位置没有逐关节四元数，旋转规则自动不适用；
+- 骨长规则对 FK 输出恒为零差异（刚体模型数学保证），只对测量型骨架（Pico/BVH）有意义。
+
+### 16.8 report：批量入口
+
+`run_gait_report()`（[report.py](file:///g:/Lerobot/verticals/gait_unit/report.py#L129-L179)）：
+
+- 按**表头**分类而不是扩展名：含 `root_pos_x(m)` → MotionDecode，含 `marker_id` → FZMotion 点集，其余跳过并留痕；
+- 单文件异常只记 `{"error": ...}`，不拖垮整批；
+- 汇总按规则统计 findings 条数；MotionDecode 额外输出 `contact_ratio`（足端接触帧占比）。
+
+### 16.9 诚实边界清单
+
+| 边界 | 原因 |
+|---|---|
+| 骨长规则抓不到整体平移漂移 | 刚体平移不改变骨长 |
+| 骨长规则对 FK 输出恒为零 | 刚体模型数学上保证 |
+| `ground_penetration` 缺省 `ground_z` 时 no-op | 自动地面 = 观测最小值，穿透不可能发生 |
+| marker 点集没有骨骼规则 | 无层级 / 无旋转，抓住要另做骨骼拟合 |
+| 关节限位是粗探针 | 逐关节解剖学限位需要人体模型，Tier 2 接线 |
+| 空间规则不进基准 | 四类注入缺陷不触碰接触语义 |
+
+---
+
+## 17. 两张速查表
+
+| 你想讲 | 先打开的文件 | 一句话 |
+|---|---|---|
+| 入口与编排 | `main.py` | 参数 → 目录 → 增量快路径 → 八阶段流水线 |
+| 读数据 | `pipeline/loader.py` | 逐文件读、列裁剪、只建视频索引 |
+| 规则分发 | `pipeline/validator/__init__.py` | 先建上下文，再逐集顺序调规则 |
+| 流式 | `pipeline/validator/streaming.py` | 两遍扫描，只留聚合量与结论 |
+| 编号对齐 | `pipeline/loader.py: _reconcile_episode_ids` | 三重证据 + min ≥ 0.99，否则不猜 |
+| 处置 | `pipeline/policy.py` | keep/repair/review/drop + 拆分白名单改判 + 单规则 95% / 整体 80% 熔断 |
+| 报告 | `pipeline/reporter.py` | 只汇总，不重算 |
+| 清洗 | `pipeline/cleaner/__init__.py` | 源只读，能修就修，修不了才删 |
+| 按报告导出 | `export_clean_dataset.py` | 默认只删 drop，ID 从 0 重排 |
+
+| 关键数字 | 值 |
+|---|---|
+| 流式内存峰值（14 GB 数据） | 732 MB（pandas 2,694 MB / duckdb 1,509 MB） |
+| 编号映射证据阈值 | `min(行数一致率, 视频窗一致率) ≥ 0.99` |
+| 系统性熔断阈值 | 单规则命中 ≥ 95% episode → 降级 review |
+| action 阈值采样上限 | 200 episode |

@@ -132,7 +132,17 @@ def test_episode_series_tolerates_null_cells(tmp_path: Path) -> None:
     action = table.column("action").to_pylist()
     action[6] = None  # 偶数行：max_points=16 的均匀采样必然命中
     idx = table.schema.get_field_index("action")
-    table = table.set_column(idx, table.schema.field(idx), pa.array(action, type=table.schema.field(idx).type))
+    field = table.schema.field(idx)
+    # pyarrow < 24 的 parquet writer 不支持 fixed_size_list 的整格 null
+    # （报 Lists with non-zero length null components）。本测试验证的是
+    # dashboard 对 null 单元格的容错，与列表是定长还是变长无关，因此用
+    # 等价的变长 list 写入，保证在 pyarrow 23 及更高版本都能造出该场景。
+    list_type = pa.list_(field.type.value_type)
+    table = table.set_column(
+        idx,
+        pa.field(field.name, list_type, nullable=field.nullable),
+        pa.array(action, type=list_type),
+    )
     pq.write_table(table, path)
 
     state = DashboardState(root, None, max_points=16)

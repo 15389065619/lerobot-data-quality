@@ -113,7 +113,7 @@ def _load_and_validate(root: Path):
     return dataset, in_memory, streamed
 
 
-# --------------------------------------------------------------- 1. 空数据集
+# 1. 空数据集
 def test_empty_data_parquet_does_not_crash(tmp_path):
     root = _make_empty_dataset(tmp_path / "ds")
     dataset, in_memory, streamed = _load_and_validate(root)
@@ -147,7 +147,7 @@ def test_non_dict_features_and_bad_fps_fall_back(tmp_path):
     validate_dataset(dataset)
 
 
-# ------------------------------------------------- 2. 视频缺失 / 损坏图像字节
+# 2. 视频缺失 / 损坏图像字节
 def test_dirty_video_meta_values_are_tolerated(tmp_path):
     root = build_dataset(tmp_path / "ds", {0: smooth_episode(10)})
     _add_feature(root, "observation.images.top", {"dtype": "video", "shape": [8, 8, 3]})
@@ -240,7 +240,7 @@ def test_multi_camera_with_missing_files_does_not_crash(tmp_path):
     assert in_memory.total_episodes == 1
 
 
-# ------------------------------------------------------- 3. 时间戳乱序 / 巨跳
+# 3. 时间戳乱序 / 巨跳
 def test_out_of_order_and_huge_timestamp_jump_does_not_crash(tmp_path):
     ep = smooth_episode(10)
     ep["timestamp"] = np.array([0, 0.1, 0.05, 0.2, 5000.0, 0.3, 0.4, 0.5, 0.6, 0.7])
@@ -251,7 +251,7 @@ def test_out_of_order_and_huge_timestamp_jump_does_not_crash(tmp_path):
     assert "timestamp_not_monotonic" in streamed.results[0].reasons
 
 
-# ------------------------------------------------------- 4. 脏编号 / 脏 index
+# 4. 脏编号 / 脏 index
 def test_string_episode_index_does_not_crash(tmp_path):
     root = build_dataset(tmp_path / "ds", {0: smooth_episode(10), 1: smooth_episode(10)})
     _rewrite_data(root, episode_index=["ep0"] * 10 + ["ep1"] * 10)

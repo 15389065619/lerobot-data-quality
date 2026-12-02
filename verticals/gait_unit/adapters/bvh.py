@@ -53,7 +53,9 @@ def _parse_joint(lines: list[str], pos: int, name: str,
     joint = _Joint(name, parent)
     idx = len(joints)
     joints.append(joint)
-    assert lines[pos].strip() == "{", f"第 {pos} 行应为 '{{'，实际: {lines[pos]!r}"
+    if pos >= len(lines) or lines[pos].strip() != "{":
+        got = lines[pos] if pos < len(lines) else "<EOF>"
+        raise ValueError(f"第 {pos} 行应为 '{{'，实际: {got!r}")
     pos += 1
     while pos < len(lines):
         line = lines[pos].strip()

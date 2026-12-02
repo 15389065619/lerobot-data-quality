@@ -67,6 +67,12 @@ LOG = logging.getLogger(__name__)
 _DEFECT_TYPES = ("frame_drop", "duplicate_stamp", "joint_limit", "drift")
 
 
+def _category_of(stem: str) -> str:
+    """文件名前导字母段作类别；非字母开头回落 unknown（如 CMU 的 01_01）。"""
+    m = re.match(r"[A-Za-z]+", stem)
+    return m.group(0) if m else "unknown"
+
+
 def _descendants(j: int, parents: tuple[int, ...]) -> set[int]:
     """j 及其全部子孙的锚点/关节索引集合。"""
     out = {j}
@@ -180,10 +186,6 @@ def _match(truth: list[dict], norm_findings: list[dict]) -> tuple[set[int], set[
                 hit_truth.add(ti)
                 hit_findings.add(fi)
                 break
-            if not f["runs"] and f["rule"] in ("timestamp_gaps", "timestamp_duplicates"):
-                hit_truth.add(ti)
-                hit_findings.add(fi)
-                break
     return hit_truth, hit_findings
 
 
@@ -271,7 +273,7 @@ def run_benchmark(files: list[Path], trials_per_file: int = 5, seed: int = 0,
     episodes = []
 
     for fi, path in enumerate(files):
-        category = re.match(r"[A-Za-z]+", path.stem).group(0)
+        category = _category_of(path.stem)
         base = parse_bvh(path, scale=scale, up_axis=up_axis)
         # 底片基线：干净底片上全规则的 findings（真实数据的自有动态）。
         # 骨架规则与 k 无关只算一次；mad_jump 基线按 k 各一份。
@@ -324,7 +326,7 @@ def run_benchmark(files: list[Path], trials_per_file: int = 5, seed: int = 0,
                           "recall": round(recall, 4) if recall is not None else None}
         return out
 
-    # precision 口径 = TP / (TP + FP)：分母**不含**底片基线 findings——
+    # precision 口径 = TP / (TP + FP)：分母不含底片基线 findings——
     # 它们既非 TP 也非 FP（基线机制已解释），混进分母会把 precision 误压低
     recall_by_type = {str(k): _recall_table(per_type[k]) for k in mad_ks}
     precision = {str(k): (round(n_tp[k] / (n_tp[k] + n_fp[k]), 4)
@@ -365,7 +367,7 @@ def calibrate_bvh_categories(source_dir: str | Path, out_path: str | Path,
     frames_x_joints: dict[str, int] = defaultdict(int)
     parsed = 0
     for path in files:
-        category = re.match(r"[A-Za-z]+", path.stem).group(0)
+        category = _category_of(path.stem)
         clip = parse_bvh(path, scale=scale, up_axis=up_axis)
         angle_clip = _angle_motion_clip(clip)
         T, J = clip.n_frames, clip.n_joints

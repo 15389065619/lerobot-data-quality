@@ -10,7 +10,7 @@
 | Python | 3.11.7 |
 | 依赖 | pandas 2.2.3 / pyarrow 26.0.0 / numpy 2.2.3 / matplotlib 3.11.2 |
 | 平台 | Windows 11，纯 CPU（无 GPU） |
-| 演示数据集 | `tools/make_demo_dataset.py` 生成，36 episode / 3008 帧 / 2 相机 / 13 处注入异常 |
+| 演示数据集 | `tools/make_demo_dataset.py` 生成，36 episode / 3008 帧 / 2 相机 / 13 处 episode 级注入异常；另将 `stats.json` 的 mean 改为 `mean×1.15+0.02`、std 改为 `std×1.3`，用于覆盖 `stats_stale` 重算路径 |
 | 点云数据集 | HuggingFace `rishabhrj11/gym-xarm-pointcloud`，v3.0 / 50 episode / 18374 帧 / fps 50 / 4 相机 |
 
 复现命令（仓库根目录执行；前两步会重建本文用到的数据集）：
@@ -30,7 +30,7 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 
 ## 1. demo_dataset（36 episode / 3008 帧 / 2 相机）
 
-- 13 处注入异常全部命中，**0 误报**（自适应阈值下正常轨迹不触发跳变告警）
+- 13 处 episode 级注入异常全部命中，**0 误报**（自适应阈值下正常轨迹不触发跳变告警）；另有 1 处 `stats_stale`（stats.json 被刻意改成过期值），由清洗阶段重算覆盖
 - 处置（默认策略，复核未裁决）：保留 24 / 修复 2（边界裁帧、时间轴重建）/ 复核 3 / 剔除 7；把 ep7 判 drop 后才是 保留 24 / 修复 2 / 复核 2 / 剔除 8
 - 修复验证：裁帧后 NaN 归零，重建的时间轴与 `frame_index/fps` 完全一致
 - 清洗产物：默认策略 29 episode / 2393 帧，裁决 ep7 后 28 episode / 2335 帧（ep7 有 58 帧，2393 − 58 = 2335，与 §10 的口径同一份产物）；两种产物的 `length==rows`、视频窗口==行数、index 连续、stats 对齐都通过
@@ -262,11 +262,10 @@ python main.py --dataset_path data/hf_retest/tokyo_u_lsmo --output_dir outputs_h
 
 ## 5. 测试与 CI
 
-- **300 个单测**（本地实测 `300 passed`，`tests/` 下 30 个测试文件，本机有收集的 29 个）：清洗矩阵 36 + 校验器 32 + 审计加固 27 + 清洗策略 24 + 增量 16 + 精确率/基准 16 + 配置 14 + 动作分布 14 + loader 边界 13 + ROS Bag 9 + 点云 8 + 容错续传 8 + 基线白名单 8 = **225**；其余 16 个文件 **75**（schema 契约 6 / 120Hz 6 / Dashboard 6 / 对齐 6 / 调参 5 / Mocap CSV 5 / FZMotion CSV 5 / 导出 5 / 编号核对 5 / 清洗 stats 5 / 版本 4 / 非标准字段 4 / 流式 3 / 并发 3 / 数据卡片 3）
-  - 另有 `tests/test_rosbag_loader_e2e.py` 的 2 项：本机未装可选依赖 `rosbags`，模块顶层 `importorskip` 使**整文件在收集阶段就被跳过**，所以既不计进 300、也不显示成 `skipped` 计数；CI 装了 `rosbags`，那一轮是 302。
-  - 这一格之前写 209，是 `test_cleaner_matrix.py`（+36）等文件落地前的旧口径一直没跟着改。复算只要 `python -m pytest tests -q --collect-only`，它逐文件报数。文档里的计数不留「大概」，只留能一键重算的。
+- **436 个用例 / 60 个测试文件**（2026-11-30 `python -m pytest tests --collect-only -q` 实测）。逐文件数量以 collect 输出为准，文档不保留会过期的分项小计。
+  - `tests/test_rosbag_loader_e2e.py` 需可选依赖 `rosbags`，本机未装时模块顶层 `importorskip` 会在收集阶段整文件跳过。
 - 覆盖率 **73.73%**（branch=true；2026-11-13 那次 CI 运行 `Required test coverage of 64.0% reached. Total coverage: 73.73%`，门槛由 pyproject 的 `fail_under=64` 强制，只升不降）
-  - 这一格原来写 65.35%，是套件还小得多时候的基线，一直没跟着跑。**这个数在本机当前 venv 里一键算不出来**：`pytest-cov` 写在 `requirements-dev.txt` 但本机未装，直接 `--cov` 会 `unrecognized arguments` 退出码 4；要复算要么 `pip install -r requirements-dev.txt` 再 `python -m pytest tests -q --cov --cov-branch`，要么直接看 Actions 里最新一次 CI 的「运行测试」日志（公开可读，比我的文档更难狡辩）。CI 三个 Python 版本都装了 `rosbags`，所以那一轮收集的是 302 项，本机未装依赖是 300 项。
+  - 这个数需装 `requirements-dev.txt` 后跑 `python -m pytest tests -q --cov --cov-branch` 复算，或直接看 Actions 最新 CI 日志（CI 三个 Python 版本都装了 `rosbags`）。
 - GitHub Actions 在 **Python 3.10 / 3.11 / 3.12** 三个版本 × 干净 Linux 环境全部通过
 - 打包链路本地预演（2026-11-04）：`python -m build` 产出 wheel 181 KB + sdist 177 KB，`twine check` 双产物 PASSED；在全新 venv 中安装 wheel 后 5 个 console 脚本全部生成、`lerobot-data-quality --help` 退出码 0、`import lerobot_data_quality / pipeline / main` 正常。**OIDC 上传这一步需要 PyPI 侧配置好 Trusted Publisher 后由 CI 完成**，本地无法替代
 
@@ -710,3 +709,70 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 **provenance 核验**：18 个容器 episode 与源 CSV 做了逐行值匹配（18/18 唯一子序列、零删行、float32 逐位一致）——**容器是原始透传，未经清洗**；18/69 的筛选标准未知（与 seed0 随机重建不符），不影响值级结论。jumps 对照组（subset）同样为 converter 直转原始数据。
 
 **两条被抓住的分析错误**（记下防止复发）：①第一版全库统计把逐集「报警率」累加进了 flagged 桶（量纲错误），得出假象 1.34‰——池化必须 Σflagged/Σ(T×J)×1000；②归因时按自造通道名查错了列（dof9 = 索引 16 而非 9），差点把「双峰 MAD 放大」误判成「数据巨刺」。两条都是脱离 main.py 的临时脚本犯错——**实验脚本与主代码同等需要口径审查**。
+
+---
+
+## 14. B+ 等量对照：数据量 vs 数据内容（2026-11-29）
+
+**问题**：A（最小修复，157 块 / 81,229 帧）比 B′（完整清洗，106 集 / 55,632 帧）多 45.9% 的帧。A 胜不能直接归因到「脏数据有信号」。
+
+**B+ 臂**：106 个好集 + 51 块好集重复采样 = 157 块 / 81,229 帧，与 A 完全等量；唯一变量是那 51 块是「重复的好数据」而非「脏块」。构建用硬链接，零视频拷贝（`evaluation/kaggle_ab/build_bplus.py`）；训练 10000 步 ≈0.99 epoch（`train_bplus.py`），与 A 同参同 seed。
+
+| 对比 | 差值 | SE | t | 判读 |
+|---|---:|---:|---:|---|
+| A − B′（完整清洗） | −0.0215 | 0.0033 | −6.57 | A 显著更低 |
+| A − B+（等量对照） | −0.0207 | 0.0050 | −4.17 | A 显著更低 |
+| B+ − B′（纯数据量） | −0.0009 | 0.0045 | −0.19 | 不可分辨 |
+| 集级 A − B+（n=15） | −0.0210 | — | −2.24 | 仍显著，余量小 |
+
+> 口径说明：上表为 B+ 同批三臂评测（320 窗）的结果；主实验里 A 与 B′ 单独配对为 −0.02094（t=−5.45，§4.4 论文口径），两者差异来自评测批次/配对口径，结论方向一致。
+
+**结论**：B+ ≈ B′，数据量解释不成立；A 的优势约 95.9% 来自那 29 个「脏」集携带的独有信息。集级 cluster-robust 口径仍显著但余量变小，引用时需主动说明。复现产物：`artifacts/exports/bplus_out/eval_bplus_results.json`，出图 `make_bplus_figures.py`（5 张）。
+
+---
+
+## 15. 空间规则跨域实测：foot_skating 在真实 LAFAN1 上阈值迁移失败（2026-11-30）
+
+**问题**：Tier 3 的三条空间规则（`compute_foot_contact` / `rule_foot_skating` / `rule_flight_phase`）此前只在合成干净 clip 与手工夹具上验证过，从未在真实底片上量过误报；§13 的注入基准把空间规则排除在外，而这个排除一直缺一个数字依据。
+
+**口径**：LAFAN1 原始 BVH（`data/external/lafan1_resolved/extracted/bvh`），`scale=0.01`、`up_axis=y`、60fps（实测 59.9988）；足端锚点 `LeftToeBase/RightToeBase`；`rule_foot_skating` 其余参数取默认（`speed_max=0.4`）；walk 取 subject1 的 4 段（合计 54,600 帧），run/sprint 各 1 段作对照。
+
+**结果**（告警帧占比 / 告警段数）：
+
+| 底片 | 帧数 | h_max=0.05（现行默认） | h_max=0.03 | h_max=0.02 |
+|---|---|---|---|---|
+| walk1_subject1 | 15,679 | 28.01% / 572 | 5.20% / 202 | 0.41% / 28 |
+| walk2_subject1 | 14,291 | 19.24% / 654 | 4.97% / 352 | 1.43% / 117 |
+| walk3_subject1 | 14,795 | 21.37% / 600 | 5.35% / 309 | 0.62% / 57 |
+| walk4_subject1 | 9,835 | 33.83% / 449 | 10.45% / 326 | 2.54% / 108 |
+| run1_subject2 | 14,269 | 17.94% / 1,031 | — | — |
+| sprint1_subject2 | 16,387 | 20.99% / 879 | — | — |
+
+**根因（两条，均可复现）**：
+
+1. **接触掩码把摆动相吞进来了。** walk1_subject1 左脚在 `h_max=0.05` 下判「着地」12,744 帧，其水平速度 p90 = 1.364 m/s；同一只脚在 `|h| < 0.02` 的帧里速度 p50 = 0.006 m/s——真正踩地的帧很干净，问题出在 0.02~0.05 这段窗口里脚已经抬起来。
+2. **地面参考取全片逐足最小值**，而这段底片 261 秒、含多个 take，脚尖离地高度 p50 = 0.029 m；`h_max=0.05` 相当于把中位高度以上的整个摆动期都算成地面。
+
+对照：`|h| < 0.01` 时 `speed > 0.4` 的帧占比 0.0% / 0.4%（左/右），`|h| < 0.02` 为 0.2% / 1.4%，`|h| < 0.05` 为 15.6% / 18.5%——误报几乎全部来自 0.02→0.05 这一段。
+
+**判读**：
+
+- 现行默认 `h_max=0.05` 是按 30fps 合成 clip 调的，跨到 60fps 真实底片上误报 19–34%，**不可用**；
+- 收紧到 0.02 后降到 0.4–2.5%，但在 160–260 秒的长 take 上仍是每 2–10 秒一段告警，剩余部分未逐段核验，**不能当 precision 引用**；
+- 这为 §13「空间规则不进基准」补上了理由：**在错误的接触掩码上做接触类注入基准，得到的 recall 是自证**——合成 clip 注入 0.6 m 横滑必然检出，而真实底片同时有 20% 帧误报；
+- 锚点同样影响结论：用 `LeftFoot/RightFoot`（踝原点，离地约 0.06 m）时 `h_max=0.05` 反而判出 75%+ 接触率，踝原点不适合做接触锚点，应使用 toe。
+
+**边界（这段不能删）**：本节只做测量与归因，**规则未改**：`h_max` 默认值仍是 0.05，tier3 测试与断言未动，`benchmark.py` 口径未动。修法候选（未实施）：接触检测改为局部滚动窗口地面参考（或按步态分段取地面）、`h_max` 按 fps 与动作类别分档；改动会触及 `test_gait_unit_tier3.py` 的断言，需要单独一轮 + 前后对比数字。
+
+**复现**（无仓库改动）：
+
+```python
+from verticals.gait_unit.adapters import parse_bvh
+from verticals.gait_unit.qc_rules.spatial_rules import rule_foot_skating
+
+clip = parse_bvh("data/external/lafan1_resolved/extracted/bvh/walk1_subject1.bvh",
+                 scale=0.01, up_axis="y")
+for h in (0.02, 0.03, 0.05):
+    f = rule_foot_skating(clip, ("LeftToeBase", "RightToeBase"), h_max=h, speed_max=0.4)
+    print(h, sum(x["n_frames"] for x in f), sum(len(x["runs"]) for x in f))
+```

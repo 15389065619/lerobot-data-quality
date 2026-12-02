@@ -66,6 +66,11 @@ def test_profile_resolution():
     assert resolve_profile("data/lafan1/extracted/bvh/walk3_subject3.bvh") == "walk"
     assert resolve_profile("data/lafan1/extracted/bvh/run2_subject1.bvh") == "run"
     assert resolve_profile("data/other/unknown_action.csv") == "default"
+    # 回归：父目录里的偶然子串不能改判档位。CI 临时目录是
+    # /tmp/pytest-of-runner/...，裸子串匹配曾把 default 误判成 run。
+    assert resolve_profile("/tmp/pytest-of-runner/pytest-0/ep_default.csv") == "default"
+    assert resolve_profile("/home/runner/data/unknown_action.csv") == "default"
+    assert resolve_profile("/home/runner/data/run1_subject1.bvh") == "run"
     # 未知档位名回落 default（宁松勿紧，不抛错）
     params = profile_params("nonexistent_profile")
     assert params["mad_jump_k"] == 6.0

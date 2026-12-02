@@ -45,7 +45,7 @@ def _queue(root: Path, name: str, rows: list[dict], dataset_name: str | None = N
     return out
 
 
-# --------------------------------------------------------------- 分隔符与标签
+# 分隔符与标签
 def test_rule_list_splits_all_separators():
     assert rule_list("action_jump|nan_state") == ["action_jump", "nan_state"]
     assert rule_list("action_jump, nan_state") == ["action_jump", "nan_state"]
@@ -72,7 +72,7 @@ def test_pct_handles_empty_denominator():
     assert _pct(1, 0) == "-"
 
 
-# ------------------------------------------------------------------- 抽样与去重
+# 抽样与去重
 def test_load_corpus_dedups_reruns_of_same_dataset(tmp_path):
     rows = [{"episode_index": 3, "reasons": "action_jump", "frame_count": 100, "detail": "d"}]
     _queue(tmp_path, "run1", rows, dataset_name="ds_a")
@@ -144,7 +144,7 @@ def test_annotation_id_is_stable_and_discriminating():
     assert _annotation_id(row) != _annotation_id(other)
 
 
-# ------------------------------------------------------------------- 精确率统计
+# 精确率统计
 def _write_annotations(path: Path, rows: list[dict]) -> Path:
     pd.DataFrame(rows).to_csv(path, index=False, encoding="utf-8-sig")
     return path
@@ -220,7 +220,7 @@ def test_report_recall_needs_full_labels(tmp_path):
     assert report.loc["action_jump", "recall"] == "50.0%"
 
 
-# ------------------------------------------------------------------- 基准表口径
+# 基准表口径
 def test_benchmark_row_uses_delta_not_peak():
     result = {
         "method": "streaming",

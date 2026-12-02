@@ -110,3 +110,94 @@ python -I verify_datasets.py            # ⑤ 总验收：结构层三份必过�
 ## 上传
 
 三份各打一个 zip（数据集已解压可用），private Kaggle Dataset，先传 A 验速。
+
+---
+
+## 复现指引（第三方复跑）
+
+目标：一个没参与过本项目的人，照下面做完能拿到方向一致的结论。先看能复现到什么程度。
+
+### 先看边界：哪些能逐位复现，哪些不能
+
+| 环节 | 能否逐位复现 | 原因 |
+|---|---|---|
+| 冻结 eval 划分、建 A / B′ / eval 三份数据 | 能 | 全部本地脚本 + 固定 seed，产物可逐字节比对 |
+| validator 判定与 `verify_report` 六门 | 能 | 规则是确定性的，阈值写死在 config |
+| 训练 loss 的**方向**与**配对差值** | 能（需要 GPU） | 两次独立会话把差值复现到小数点后 4 位（−0.02154 vs −0.02151） |
+| 训练 loss 的**绝对值** | 不能 | 会话级漂移 0.002–0.005，跨会话只能比差值 |
+| v1 的逐窗口原始 JSON | 不能 | Kaggle 会话已关闭，只留抄录数字（见 `results.md`） |
+| 任务成功率 / rollout | 不能 | 无仿真、无真机；loss 是代理指标 |
+
+### 步骤 0：本地重建数据（1–2 小时，主要耗在 ffmpeg 转码）
+
+命令顺序不能换，逐条含义见上文「本地流程」。
+
+```bash
+cd evaluation/kaggle_ab
+python -I make_eval_split.py              # 冻结 15 集 eval + 320 个评测窗口
+python -I build_datasets.py               # B′ / eval
+python -I rebuild_minrepair_blocks.py --fresh   # A 组：按物理块最小修复
+python -I transcode_h264.py               # 统一 h264，消除解码差异
+python -I apply_stats_fixed.py            # 三份共用同一 stats（loss 可比的前提）
+python -I verify_datasets.py              # 六门验收，必须全 PASS
+python pack_upload_v2.py                  # 打 zip 供 Kaggle 上传
+```
+
+产物在 `artifacts/exports/kaggle_ab/`，压缩包在 `artifacts/exports/kaggle_upload_v2/so101_ab_v2.zip`。
+
+### 步骤 1：Kaggle 私有数据集（3 个）
+
+| slug | 内容 |
+|---|---|
+| `happyday1223/so101-kaggle-ab-v1` | A 组 `so101_minrepair`（81,229 帧）+ v1 的 B/eval |
+| `happyday1223/so101-kaggle-ab-v2` | 步骤 0 产出的 zip：B′ `so101_clean_v2` + `so101_eval_v2` + 冻结窗口 |
+| `happyday1223/so101-ab-ckpts` | 归档权重 `arm_A_s1_final` / `arm_B2_s1_final` |
+
+### 步骤 2：训练
+
+- 环境：`pip install "lerobot[dataset,smolvla]==0.7.0"`，Kaggle GPU 单会话。
+- 两臂**只改** `--dataset.root` 与 `--output_dir`，其余原样：batch 4 × 梯度累积 2（有效 8）、`decay_steps=30000`、cosine、`tolerance_s=0.01`、`seed=0`。
+- 步数：A 10000（≈1.0 epoch）、B′ 7000（≈1.01 epoch）、B+ 10000。
+- 实测 B+ 10000 步 = 3:28:49（1.25 s/step）。checkpoint ≈5.4 GB/个，每落盘一个新 ckpt 就删旧的 `optimizer.pt`，否则 Output 19.5 GiB 会 ENOSPC（A 首轮就是在 9000 步这么崩的）。
+- 训练完只保留 `checkpoints/last/pretrained_model`。
+
+### 步骤 3：评测（三臂必须同会话）
+
+最快路径是 [kernel_bplus/train_eval_bplus.py](kernel_bplus/train_eval_bplus.py)：单会话里建 B+、训练、三臂配对评测一次跑完，产物 `eval_bplus_results.json`。
+
+评测不变式（破坏了数字就不可比）：
+
+1. 同一进程、同一 320 个冻结窗口、同一 `torch.manual_seed(batch_idx)`；
+2. `policy.eval()` + `torch.no_grad()`；
+3. 统计用**逐窗口配对差值**算 SE，不是两臂各自均值的 SE。
+
+期望看到的数字（同会话口径）：
+
+| 项 | 值 |
+|---|---|
+| A（minrepair） | 0.23119 |
+| B′（clean_v2） | 0.25273 |
+| B+（等量对照） | 0.25185 |
+| A − B′ | −0.02154（SE 0.00328） |
+| A − B+ | −0.02066（SE 0.00496） |
+| B+ − B′ | −0.00088（SE 0.00452，不显著） |
+
+绝对值允许有 0.002–0.005 的会话偏移，**只看差值和显著性方向**。
+
+### 步骤 4：本地 CPU 复算 badgood DiD（不需要 GPU）
+
+```bash
+# 依赖：lerobot 0.7.0 源码 + torch CPU（参考 G:\ab\badgood_local\venv312）
+python -I make_badgood_windows.py          # 80 个预注册窗口（bad 40 / good 40）
+python -I eval_badgood.py                  # 期望 DiD = −0.046 ± 0.012（t ≈ −3.76）
+```
+
+输入：`exports/kaggle_ab/badgood_windows.json`（预注册原件）+ 归档的两个 final 权重。这是全场唯一能在无 GPU 机器上独立复算的实验。
+
+### 5 分钟自检清单
+
+- [ ] `verify_report.json` 六门全 PASS，B′/eval 帧数差为 0
+- [ ] 三份 `stats.json` md5 一致（`4da81c51`）
+- [ ] 两臂 `train_config` 的 steps / batch / 归一化一致；**已知例外**：归档 A/B′ 是 seed=1，B+ 是 seed=0
+- [ ] 评测走配对，不是两臂均值直接相减
+- [ ] 报结论时带了「loss 是代理指标」这句限定

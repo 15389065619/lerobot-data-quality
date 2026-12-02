@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
@@ -44,9 +43,7 @@ __all__ = [
 ]
 
 
-# --------------------------------------------------------------------------
 # 四元数最小工具集（wxyz 约定）
-# --------------------------------------------------------------------------
 
 def quat_from_axis_angle(axis: tuple[float, float, float], angle_rad: float) -> tuple[float, float, float, float]:
     """轴角 → 四元数 (w, x, y, z)。axis 会被归一化。"""
@@ -84,9 +81,7 @@ def quat_angle(q) -> float:
     return 2.0 * math.acos(max(-1.0, min(1.0, float(q[0]))))
 
 
-# --------------------------------------------------------------------------
 # IR 主结构
-# --------------------------------------------------------------------------
 
 @dataclass
 class GaitClip:

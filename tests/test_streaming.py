@@ -68,7 +68,7 @@ def test_streaming_flags_dirty_episode(tmp_path):
     assert streamed.results[2].details["duplicate_episode"]["duplicate_of"] == 0
 
 
-# --------------------------------------------------------------------- 特殊布局
+# 特殊布局
 def _append_shard(root: Path, rows: dict[str, list], file_index: int) -> None:
     """按 conftest 的列结构往 chunk-000 追加一个 data 分片。"""
     table = pa.table({

@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -45,19 +46,35 @@ BUILT_IN_PROFILES: dict[str, dict] = {
 }
 
 # 类别关键词 → 档位（首个命中生效；顺序即优先级）
+# 每个关键词按「词边界」匹配路径分段：run 命中 run3_subject1 / run1，
+# 但不命中 runner / runtime。历史上用裸子串匹配，CI 的临时目录
+# /tmp/pytest-of-runner/... 让 default 被误判成 run（2026-12-02）。
 _PROFILE_KEYWORDS = (
-    ("High_Dynamic", "high_dynamic"),
-    ("walk", "walk"), ("Walk", "walk"),
-    ("run", "run"), ("Run", "run"),
-    ("sprint", "sprint"), ("Sprint", "sprint"),
-    ("dance", "dance"), ("Dance", "dance"),
-    ("jumps", "jumps"), ("Jumps", "jumps"),
-    ("ground", "ground"),
-    ("fight", "fight"),
-    ("push", "push"),
-    ("fall", "fallAndGetUp"),
-    ("obstacles", "obstacles"),
-    ("aiming", "aiming"),
+    ("high_dynamic", ("high_dynamic",)),
+    ("walk", ("walk",)),
+    ("run", ("run",)),
+    ("sprint", ("sprint",)),
+    ("dance", ("dance",)),
+    ("jumps", ("jumps",)),
+    ("ground", ("ground",)),
+    ("fight", ("fight",)),
+    ("push", ("push",)),
+    ("fallAndGetUp", ("fallandgetup", "fall")),
+    ("obstacles", ("obstacles",)),
+    ("aiming", ("aiming",)),
+)
+
+# 预编译：字母边界（前后不能紧跟英文字母），数字/下划线/点号都算边界，
+# 因此 walk3_subject1.bvh、BM_Walk_00001.csv 仍能命中。
+_PROFILE_PATTERNS = tuple(
+    (
+        profile,
+        tuple(
+            re.compile(rf"(?<![A-Za-z]){re.escape(keyword)}(?![A-Za-z])", re.IGNORECASE)
+            for keyword in keywords
+        ),
+    )
+    for profile, keywords in _PROFILE_KEYWORDS
 )
 
 _CALIBRATED_BASELINES: dict[str, float] | None = None
@@ -83,10 +100,14 @@ def calibrated_baselines() -> dict[str, float]:
 
 
 def resolve_profile(path: str | Path) -> str:
-    """从数据路径解析动作类别档位；未命中关键词回落 default。"""
+    """从数据路径解析动作类别档位；未命中关键词回落 default。
+
+    只按「路径分段 + 词边界」匹配，避免父目录里的偶然子串（例如
+    /home/runner、runtime、drum）把无关数据误判成某个类别。
+    """
     parts = Path(path).parts
-    for keyword, profile in _PROFILE_KEYWORDS:
-        if any(keyword in part for part in parts):
+    for profile, patterns in _PROFILE_PATTERNS:
+        if any(pattern.search(part) for pattern in patterns for part in parts):
             return profile
     return "default"
 

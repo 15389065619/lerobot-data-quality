@@ -16,6 +16,7 @@
     robots: {so100_follower: {...}}   # 按 robot_type 覆盖（深层 merge）
     severity: {nan_state: error}
     baseline_whitelist: [<fingerprint>, ...]   # 已确认的已知误报（见 baseline.py）
+    defaults.scale_policy: {...}      # 按数据集总帧数切换「结构错位修复 or 剔除」
 
 merge 规则：代码内置 DEFAULT_CONFIG <- 配置文件 <- robots[robot_type] <- 调用方显式覆盖（CLI）。
 配置文件缺失或某个键缺失时，自动回退到代码里的默认值（cfg_get 的 default 参数），
@@ -92,6 +93,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "probe": {"precise": False, "max_cameras": 3, "max_workers": 2},
         # 流式模式：推导 action 阈值时采样的 episode 数（大数据集不必全量扫两遍配阈值）
         "streaming": {"action_sample_episodes": 200},
+        # 数据规模策略：结构错位（多段拆分/窗口收窄/时间轴与索引重建）在小数据集上
+        # 优先修复以保住多样性；超过帧数阈值后修复算力成本高且易引入新错，改为直接剔除。
+        # 帧数未知或 enable=false 时保持既有 repair 行为。
+        "scale_policy": {
+            "enable": True,
+            "min_frames_threshold": 1_000_000,
+            "action_on_large": "drop",
+            "action_on_small": "repair",
+        },
         # 关节限位（可选，未配置则跳过；数组顺序与 observation.state 维度一致）
         "joint_limits": {"enabled": False, "lower": None, "upper": None, "tolerance": 1e-6},
         # 3D 点云清洗：阈值按点云自身尺度自适应，绝对坐标只作为兜底
@@ -370,6 +380,46 @@ def cfg_get(config: dict[str, Any], dotted: str, default: Any = None) -> Any:
             return default
         node = node[part]
     return node if node is not None else default
+
+
+#: scale_policy 允许的处置动作
+_SCALE_ACTIONS = {"repair", "drop", "review"}
+_SCALE_DEFAULTS = DEFAULT_CONFIG["defaults"]["scale_policy"]
+
+
+def scale_action_for(config: dict[str, Any], total_frames: int | None) -> str | None:
+    """按数据集总帧数解析「结构错位数据」的处置动作。
+
+    返回 repair / drop / review；策略关闭或总帧数未知时返回 None，调用方保持
+    既有的 repair 行为。配置项缺失、类型非法或取值不在 _SCALE_ACTIONS 时逐项
+    回退代码默认值，因此旧配置文件（没有 scale_policy 块）行为不变。
+    """
+    policy = cfg_get(config, "scale_policy", None)
+    if not isinstance(policy, dict):
+        policy = _SCALE_DEFAULTS
+
+    enabled = policy.get("enable", _SCALE_DEFAULTS["enable"])
+    if not isinstance(enabled, bool):
+        enabled = _SCALE_DEFAULTS["enable"]
+    if not enabled or total_frames is None:
+        return None
+
+    threshold = policy.get("min_frames_threshold", _SCALE_DEFAULTS["min_frames_threshold"])
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+        threshold = _SCALE_DEFAULTS["min_frames_threshold"]
+    try:
+        total = int(total_frames)
+    except (TypeError, ValueError):
+        return None
+
+    key = "action_on_large" if total > threshold else "action_on_small"
+    default = _SCALE_DEFAULTS[key]
+    action = policy.get(key, default)
+    if not isinstance(action, str) or action.strip().lower() not in _SCALE_ACTIONS:
+        LOG.warning("scale_policy.%s=%r 非法（可用: %s），回退为 %s",
+                    key, action, "/".join(sorted(_SCALE_ACTIONS)), default)
+        action = default
+    return action.strip().lower()
 
 
 def severity_of(config: dict[str, Any], code: str) -> str:

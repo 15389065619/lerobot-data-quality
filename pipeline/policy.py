@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from .baseline import fingerprint
+from .config import scale_action_for
 from .loader import LeRobotDatasetView
 from .validator import RULE_MAP, EpisodeResult, ValidationResult
 
@@ -59,6 +60,15 @@ SYSTEMIC_HIT_RATIO = 0.95
 #: 整体剔除比例达到该阈值（且 episode 数足够）时视为系统性误判，全部降级复核
 MASS_DROP_RATIO = 0.80
 MASS_DROP_MIN_EPISODES = 10
+
+#: 拆分改判的硬损坏显式白名单：只有这些码（且拆分计划可构造）允许改判为拆分
+#: 修复；白名单外的任何硬损坏码存在一律照旧剔除——以后往 HARD_DROP_CODES
+#: 增码默认不放行，这是安全的默认方向
+SPLIT_REJUDGE_HARD_CODES = {"frame_count_abnormal"}
+#: 拆分兜底：段数上限 / 最长段与最短段的比值上限。真实采集里「合采」与
+#: 「乱采」形态接近，_split_plan 三样吻合不等于语义正确，超限转人工复核
+SPLIT_MAX_SEGMENTS = 10
+SPLIT_MAX_LENGTH_RATIO = 5.0
 
 REVIEW_QUEUE_FILENAME = "review_queue.csv"
 
@@ -107,17 +117,27 @@ def decide(
     on_review: str = "keep",
     overrides: dict[int, dict[str, Any]] | None = None,
     dataset: LeRobotDatasetView | None = None,
+    scale_action: str | None = None,
 ) -> dict[int, Decision]:
     """按严重度 + 可修性给出处置建议，再套用人工复核结果。
 
     dataset 用于读取 meta 原始多行（同集多段 take）与真实帧号分布；
     不传时退化为逐集判定，无法生成 split/window 修复计划。
+
+    scale_action 为空时按 defaults.scale_policy 与数据集总帧数自动解析：
+    小数据集保持「结构错位优先修复」，超大数据集可按配置改为剔除/复核。
     """
     if on_review not in {"keep", "drop"}:
         raise ValueError(f"on_review 只能是 keep/drop，收到 {on_review}")
+    if scale_action is None:
+        total_frames = getattr(dataset, "num_frames", None)
+        if not isinstance(total_frames, int):
+            # 轻量视图/测试桩没有 num_frames 时，退化为已质检 episode 的帧数之和
+            total_frames = sum(res.frame_count for res in validation.results.values())
+        scale_action = scale_action_for(validation.config, total_frames)
     decisions: dict[int, Decision] = {}
     for ep, res in validation.results.items():
-        decisions[ep] = _decide_one(res, validation, on_review, dataset)
+        decisions[ep] = _decide_one(res, validation, on_review, dataset, scale_action)
 
     # 熔断：一条规则命中近乎全部 episode 时，绝大多数情况是元数据/定位问题而非数据
     # 真的全坏（behavior1k 实测：meta 用全局 episode ID，导致视频与任务定位全部落空，
@@ -164,11 +184,120 @@ def _nan_all_trimmable(res: EpisodeResult) -> bool:
     return True
 
 
+def _structural_decision(
+    res: EpisodeResult,
+    severity: str,
+    action: str,
+    *,
+    scale_action: str | None,
+    repair: str | None = None,
+    split_plan: list[dict[str, Any]] | None = None,
+    window_plan: dict[str, dict[str, float]] | None = None,
+) -> Decision:
+    """结构类问题（多段拆分/窗口收窄/时间轴与索引重建）的处置。
+
+    默认 repair；当 scale_policy 判定数据集规模超过阈值时，按策略改为 drop/review。
+    边界 NaN 裁剪不走这里：那是内容级坏帧，裁剪成本不随数据量增长。
+    """
+    if scale_action in {"drop", "review"}:
+        label = "剔除" if scale_action == "drop" else "人工复核后决定"
+        return Decision(
+            res.episode_index, scale_action, severity, list(res.reasons),
+            f"{label}（scale_policy：数据量超过阈值，结构错位不再自动修复）",
+            note=f"原可自动修复：{action}",
+        )
+    return Decision(
+        res.episode_index, "repair", severity, list(res.reasons), action,
+        repair=repair, split_plan=split_plan, window_plan=window_plan,
+    )
+
+
+def _flagged_segments(
+    res: EpisodeResult, plan: list[dict[str, Any]]
+) -> dict[int, str]:
+    """把帧级缺陷证据映射到拆分段：返回 {段下标: 依据规则码}。
+
+    证据来源（validator details 里已留痕）：state/action_jump 的 spike_frames
+    是物理帧号；static_episode 是整集级，映射到所有段。nan 类码本身在拆分
+    改判白名单之外（根本走不到这里），无需处理。
+    """
+    bounds: list[tuple[int, int]] = []
+    start = 0
+    for segment in plan:
+        bounds.append((start, start + int(segment["length"])))
+        start += int(segment["length"])
+    flagged: dict[int, str] = {}
+    for code in ("state_jump", "action_jump"):
+        for frame in (res.details.get(code) or {}).get("spike_frames") or []:
+            for i, (lo, hi) in enumerate(bounds):
+                if lo <= frame < hi:
+                    flagged.setdefault(i, code)
+                    break
+    if "static_episode" in res.reasons:
+        for i in range(len(plan)):
+            flagged.setdefault(i, "static_episode")
+    return flagged
+
+
+def _review_for_split_guard(res: EpisodeResult, severity: str, note: str) -> Decision:
+    return Decision(
+        res.episode_index, "review", severity, list(res.reasons),
+        "人工复核后决定（拆分兜底不过，不自动拆分）", note=note,
+    )
+
+
+def _rejudge_split(
+    res: EpisodeResult, validation: ValidationResult, dataset: LeRobotDatasetView
+) -> Decision | None:
+    """frame_count(too_many) 的拆分改判：计划可构造则改判，否则交回硬损坏剔除。
+
+    三道兜底关口（任一不过转人工复核而不是放行）：段数 ≤ SPLIT_MAX_SEGMENTS；
+    最长段/最短段 ≤ SPLIT_MAX_LENGTH_RATIO；含局部缺陷证据的段标记 review
+    （清洗时不入产物），全部段被标记则整集复核。
+    """
+    plan = _split_plan(res, dataset)
+    if not plan:
+        return None
+    severity = validation.severity_of(res)
+    if len(plan) > SPLIT_MAX_SEGMENTS:
+        return _review_for_split_guard(
+            res, severity,
+            f"拆分段数 {len(plan)} 超过兜底上限 {SPLIT_MAX_SEGMENTS}，合采/乱采需人工确认")
+    lengths = [int(segment["length"]) for segment in plan]
+    ratio = max(lengths) / max(min(lengths), 1)
+    if ratio > SPLIT_MAX_LENGTH_RATIO:
+        return _review_for_split_guard(
+            res, severity,
+            f"最长段/最短段 = {max(lengths)}/{min(lengths)} 超过兜底 "
+            f"{SPLIT_MAX_LENGTH_RATIO}，合采/乱采需人工确认")
+    flagged = _flagged_segments(res, plan)
+    if len(flagged) == len(plan):
+        return _review_for_split_guard(
+            res, severity, "拆分后每段均含局部缺陷证据，整集转人工复核")
+    plan = [dict(segment) for segment in plan]
+    for i, code in flagged.items():
+        plan[i]["review"] = code
+    note = "改判依据：meta 段长 == 物理回退点 == 帧数和"
+    if flagged:
+        marks = "、".join(f"段{i}({flagged[i]})" for i in sorted(flagged))
+        note += f"；{marks} 含局部缺陷，不入产物转人工复核"
+        action = (f"拆分白名单改判：按 meta 拆分为 {len(plan)} 段，"
+                  f"其中 {len(flagged)} 段转人工复核（不入产物），"
+                  f"其余 {len(plan) - len(flagged)} 段保留")
+    else:
+        action = f"拆分白名单改判：按 meta 拆分为 {len(plan)} 段后保留"
+    return Decision(
+        res.episode_index, "repair", severity, list(res.reasons),
+        action, repair="split", split_plan=plan, note=note,
+    )
+
+
 def _decide_one(
     res: EpisodeResult,
     validation: ValidationResult,
     on_review: str,
     dataset: LeRobotDatasetView | None = None,
+    scale_action: str | None = None,
 ) -> Decision:
     severity = validation.severity_of(res)
     if not res.reasons:
@@ -184,8 +313,17 @@ def _decide_one(
 
     # 2) 硬损坏：不可修复，只能剔除。warning 级的（如帧数过短）仍按人工复核处理，
     #    否则 --frame_count min 这类统计阈值会把合法短任务批量删掉。
+    #    例外是拆分白名单改判：孤立多 take 集的全集帧数必然超出按单段分布推导
+    #    的区间（too_many），meta 多段且段长与物理回退点逐段吻合时它是「可拆分」
+    #    而非「拼接失败」。白名单是显式集合（SPLIT_REJUDGE_HARD_CODES），其余
+    #    硬损坏码存在照旧剔除——以后往 HARD_DROP_CODES 增码默认不放行。
     hard = sorted(set(res.reasons) & HARD_DROP_CODES)
     if hard and severity == "error":
+        if (set(hard) <= SPLIT_REJUDGE_HARD_CODES and dataset is not None
+                and (res.details.get("frame_count_abnormal") or {}).get("direction") == "too_many"):
+            judged = _rejudge_split(res, validation, dataset)
+            if judged is not None:
+                return judged
         return Decision(
             res.episode_index, "drop", severity, list(res.reasons),
             f"剔除（硬损坏：{','.join(hard)}）",
@@ -193,27 +331,28 @@ def _decide_one(
         )
 
     # 3) 纯结构损坏：优先按 meta 分段拆分，其次收窄视频窗口，最后重建时间轴/索引。
-    #    这几条都不丢数据，绝不能和硬损坏一样整集剔除。
+    #    这几条都不丢数据，绝不能和硬损坏一样整集剔除。超大数据集上修复代价高，
+    #    scale_policy 可把它降级为剔除/复核。
     if dataset is not None:
         split = _split_plan(res, dataset)
         if split:
-            return Decision(
-                res.episode_index, "repair", severity, list(res.reasons),
-                f"按 meta 拆分为 {len(split)} 段后保留",
-                repair="split", split_plan=split,
+            return _structural_decision(
+                res, severity, f"按 meta 拆分为 {len(split)} 段后保留",
+                scale_action=scale_action, repair="split", split_plan=split,
             )
         window = _window_plan(res, dataset)
         if window:
-            return Decision(
-                res.episode_index, "repair", severity, list(res.reasons),
-                "按真实帧数收窄视频窗口后保留",
-                repair="window", window_plan=window,
+            return _structural_decision(
+                res, severity, "按真实帧数收窄视频窗口后保留",
+                scale_action=scale_action, repair="window", window_plan=window,
             )
 
     if all(code in REPAIR_ACTIONS for code in res.reasons):
         repair = REPAIR_ACTIONS[res.reasons[0]]
         action = "用 frame_index/fps 重建时间轴" if repair == "timestamps" else "按真实行数重建 meta 索引"
-        return Decision(res.episode_index, "repair", severity, list(res.reasons), action, repair=repair)
+        return _structural_decision(
+            res, severity, action, scale_action=scale_action, repair=repair,
+        )
 
     # 4) info 级：仅记录，不影响可用性
     if severity == "info":
@@ -466,7 +605,12 @@ def _action_text(d: Decision) -> str:
     if d.repair == "trim" and d.trim:
         return f"裁掉首{d.trim.get('head_frames', 0)}帧/尾{d.trim.get('tail_frames', 0)}帧后保留"
     if d.repair == "split":
-        return f"按 meta 拆分为 {len(d.split_plan or [])} 段后保留"
+        plan = d.split_plan or []
+        n_review = sum(1 for seg in plan if seg.get("review"))
+        if n_review:
+            return (f"按 meta 拆分为 {len(plan)} 段，其中 {n_review} 段转人工复核"
+                    f"（不入产物），其余 {len(plan) - n_review} 段保留")
+        return f"按 meta 拆分为 {len(plan)} 段后保留"
     if d.repair == "window":
         return "按真实帧数收窄视频窗口后保留"
     return "自动修复后保留"

@@ -26,7 +26,7 @@ from pipeline.pointcloud import validate_pointcloud_dataset
 from pipeline.validator import validate_dataset
 
 
-# ------------------------------------------------------------------ episode 级
+# episode 级
 def _canonical_report_bytes(result) -> bytes:
     """报告结构的规范化字节串：键排序 + 固定分隔符 + UTF-8。
 
@@ -141,7 +141,7 @@ def _double(value: int) -> int:
     return value * 2
 
 
-# ------------------------------------------------------------------ 点云帧级
+# 点云帧级
 def test_pointcloud_parallel_matches_sequential(tmp_path: Path) -> None:
     frames = _mixed_frames()  # 含 NaN / 稀疏 / 退化 / 重复 / 离群 / 越界 / 坏色 / 时序跳变
     root = _write_pc_dataset(tmp_path / "ds_pc", frames)

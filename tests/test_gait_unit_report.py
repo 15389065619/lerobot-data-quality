@@ -10,7 +10,7 @@ import pytest
 
 from verticals.gait_unit.report import run_gait_report
 
-REAL_URDF = Path("data/external/g1_description/g1_29dof.urdf")
+REAL_URDF = Path("tests/assets/g1_description/g1_29dof.urdf")
 REAL_LIMITS = Path("config/g1_29dof_limits.json")
 REAL_SAMPLE_DIR = Path("data/chingmu_motiondecode/samples")
 

@@ -3,7 +3,7 @@
     "source_url": "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/robots/g1_description/g1_29dof.urdf",
     "fetched": "2026-11-20",
     "robot": "g1_29dof",
-    "note": "派生资产:URDF 本体不入 git(data/external),本表入 git;单位 rad"
+    "note": "派生资产:URDF 本体不入 git(data/external);测试用副本在 tests/assets/,本表入 git;单位 rad"
   },
   "joints": {
     "left_hip_pitch_joint": {

@@ -33,7 +33,7 @@ rosbag = ["rosbags>=0.9"]        # 仅 ROS Bag 适配器（adapters.rosbag）需
 
 [project.urls]
 Homepage = "https://github.com/15389065619/lerobot-data-quality"
-Architecture = "https://github.com/15389065619/lerobot-data-quality/blob/main/ARCHITECTURE.md"
+Architecture = "https://github.com/15389065619/lerobot-data-quality/blob/main/docs/ARCHITECTURE.md"
 
 # console 入口：lerobot-data-quality = python main.py 的同义封装
 [project.scripts]
@@ -42,6 +42,7 @@ lerobot-data-quality-precheck = "pipeline.precheck:main"
 lerobot-data-quality-version = "pipeline.versions:main"
 lerobot-data-quality-tune = "pipeline.tuning:main"
 lerobot-data-quality-dashboard = "ui.dashboard_server:main"
+lerobot-data-quality-ingest = "pipeline.ingest:main"
 
 # 覆盖率门槛只升不降；当前门槛低于本机基线，留出跨平台差异余量
 [tool.coverage.run]

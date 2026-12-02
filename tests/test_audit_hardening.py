@@ -40,7 +40,7 @@ def _features(keys=REQUIRED_FRAME_COLUMNS) -> dict:
     return {c: {"dtype": "int64", "shape": (1,)} for c in keys}
 
 
-# ------------------------------------------------------------------ v2.1 index
+# v2.1 index
 def test_v2_index_restart_per_episode_is_compliant():
     """v2.1 每集一个 parquet，index 从 0 起是规范，不能按 v3 的全局唯一判。"""
     items = audit_schema(
@@ -106,7 +106,7 @@ def test_v3_index_restart_still_error():
     assert any(i["column"] == "index" and i["severity"] == "error" for i in items)
 
 
-# ------------------------------------------------------- info 与 meta/data 对账
+# info 与 meta/data 对账
 def test_info_episode_count_mismatch_is_error():
     """gym_xarm_pc：info 声明 50 个 episode，meta 只有 5 行。"""
     items = audit_schema(
@@ -163,7 +163,7 @@ def test_count_check_skipped_when_truncated():
     assert [i for i in items if i["column"].startswith("meta/info.json:total_")] == []
 
 
-# --------------------------------------------------------- 视频缺失 vs 定位失败
+# 视频缺失 vs 定位失败
 class _FakeDataset:
     locator_available = True
     fps = 30.0
@@ -207,7 +207,7 @@ def test_unlocatable_video_degrades_to_info(monkeypatch):
     assert "video_missing" not in res.reasons
 
 
-# ------------------------------------------------------------- action_jump 分级
+# action_jump 分级
 def _jump_result(peak: float, threshold: float = 1.0) -> EpisodeResult:
     arr = np.array([[0.0], [0.1], [peak], [peak + 0.05], [peak + 0.1], [peak + 0.15]])
     res = EpisodeResult(episode_index=0, frame_count=len(arr))
@@ -229,7 +229,7 @@ def test_action_jump_far_over_threshold_keeps_default_severity():
     assert "action_jump" not in res.severity_overrides
 
 
-# ------------------------------------------------------------- 导出完整性护栏
+# 导出完整性护栏
 def _dataset(tmp_path, n: int = 5) -> Path:
     episodes = {ep: smooth_episode(40, offset=ep * 0.5, seed=ep) for ep in range(n)}
     return build_dataset(tmp_path / "ds", episodes)
@@ -311,7 +311,7 @@ def test_verify_export_rows_come_from_parquet(tmp_path):
     assert detail["frames"] == real
 
 
-# ------------------------------------------------- 结论持久化（增量模式结论漂移）
+# 结论持久化（增量模式结论漂移）
 def test_severity_override_survives_dict_roundtrip():
     """to_dict/from_dict 必须带上分级覆盖，否则复用的结论会退回规则默认严重度。"""
     res = EpisodeResult(episode_index=7, frame_count=120)
@@ -349,7 +349,7 @@ def test_severity_override_survives_manifest_reuse(normal_dataset, tmp_path):
     assert (cached[ep].severity_overrides.get("action_jump") or "warning") == "info"
 
 
-# --------------------------------------------- 流式模式的总帧数必须取 data 实读行数
+# 流式模式的总帧数必须取 data 实读行数
 def test_streaming_total_frames_uses_actual_rows(tmp_path):
     """--streaming 下 num_frames 是 meta.length 之和，用它校验 info 等于自证。"""
     from pipeline.loader import load_dataset
@@ -373,7 +373,7 @@ def test_streaming_total_frames_uses_actual_rows(tmp_path):
     assert f"data 实际 {table.num_rows - 5} 行" in items[0]["actual"]
 
 
-# ---------------------------------- v2 index「重复与断号互相抵消」不能漏检
+# v2 index「重复与断号互相抵消」不能漏检
 def test_v2_index_duplicate_cancelled_by_gap_is_error():
     """[0,1,1,3]：4 行、跨度 4，仅判跨度会通过；唯一值只有 3 个，必须报。"""
     import pandas as pd
@@ -531,7 +531,7 @@ def test_single_episode_healthy_index_is_clean():
     assert [i for i in items if i["column"] == "index"] == []
 
 
-# ------------------------------------------------- 源数据集只读护栏（双向包含）
+# 源数据集只读护栏（双向包含）
 
 
 def test_assert_safe_output_rejects_both_containment_directions(tmp_path):

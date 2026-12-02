@@ -122,7 +122,7 @@ def load_skeleton(urdf_path: str | Path) -> SkeletonSpec:
             anchor_parents.append(link_to_anchor[link])
             origin = j.find("origin")
             if origin is not None:
-                # URDF 契约：xyz/rpy 是**空格分隔字符串**（非 x=/y=/z= 属性）
+                # URDF 契约：xyz/rpy 是「空格分隔字符串」（非 x=/y=/z= 属性）
                 xyz_s = origin.get("xyz")
                 xyz = (tuple(float(v) for v in xyz_s.split()) if xyz_s
                        else (0.0, 0.0, 0.0))
@@ -195,6 +195,11 @@ def fk_motion_clip(clip: MotionClip, spec: SkeletonSpec) -> GaitClip:
 
     root_pos = np.stack([clip.channels[:, ch[f"root_pos_{a}(m)"]] for a in "xyz"], axis=1)
     root_quat = np.stack([clip.channels[:, ch[f"root_rot_{a}"]] for a in "wxyz"], axis=1)
+    # 根四元数归一化：quat_rotate 的共轭旋转公式只在单位四元数下成立，
+    # 源数据若有未归一化漂移会静默缩放 link 位置。非有限/零向量帧保持原值
+    # （NaN 照常传播给下游规则，不在这里伪造）。
+    norms = np.linalg.norm(root_quat, axis=1, keepdims=True)
+    root_quat = root_quat / np.where(norms > 0, norms, 1.0)
 
     act_index = {name: i for i, name in enumerate(spec.actuated_names)}
     angle_cols = [clip.channels[:, ch[spec.channel_for(n)]]

@@ -27,7 +27,9 @@
 | Review | 规则无法裁决（如 action 跳变可能是真实操作） | 导出复核队列转人工，结论可回灌覆盖系统判定 |
 | Drop | 不可修复的硬损坏 | 剔除，报告中保留证据链 |
 
-在演示数据集（36 条 episode，注入 13 处异常）上，实测分布是保留 24 / 修复 2 / 复核 3 / 剔除 7。按「有异常就删」处理要删 12 处，其中 5 处经自动修复或转人工复核留在了数据集里。
+在演示数据集（36 条 episode，注入 13 处 episode 级异常，另把 `stats.json` 改成过期值以覆盖 `stats_stale` 重算路径）上，实测分布是保留 24 / 修复 2 / 复核 3 / 剔除 7。按「有异常就删」处理要删 12 处，其中 5 处经自动修复或转人工复核留在了数据集里。
+
+硬损坏默认整集剔除，但有一个**显式白名单改判**：孤立多 take 集的 `frame_count_abnormal(too_many)`，只要 meta 段长与物理 `frame_index` 回退点逐段吻合，就改判为 `repair(split)` 而不是丢弃。白名单当前只含 `frame_count_abnormal`，其余硬损坏码照旧剔除；拆分还受段数 ≤10、最长/最短段比 ≤5、以及「段内含局部缺陷证据则转复核」三道兜底约束。这套设计把"宁可错杀"改成"有证据才救"，同时保持新增硬损坏码默认不放行。
 
 ### 1.3 复核回路
 
@@ -185,7 +187,7 @@ BEHAVIOR-1K 这类数据集的 `meta/episodes` 用全局 episode ID（420010, 42
 
 ## 6. 质量保障
 
-- 334 个单元/集成测试，覆盖串行与并行一致性、断点续传逐位一致、容错注入、配置回退，分支覆盖率实测 74%；
+- 436 个单元/集成测试，覆盖串行与并行一致性、断点续传逐位一致、容错注入、配置回退，分支覆盖率实测 74%；
 - 并发结果与串行逐位一致（future 完成顺序不确定，归并后按键排序重建）；
 - 报告含数据集结构指纹（info.json 字节 + episode/帧计数 + 全部分片的相对路径、大小、mtime，不是全量内容哈希）、配置快照、自适应阈值推导依据，历次运行可 diff；
 - 任意单点文件损坏都不中断流水线，只产生带证据的处置结论。
@@ -201,7 +203,7 @@ BEHAVIOR-1K 这类数据集的 `meta/episodes` 用全局 episode ID（420010, 42
 | `nan_state` / `nan_action` | error | drop / trim | NaN/Inf。只出现在首尾时可以裁剪保留，中段则丢弃 |
 | `action_jump` | warning | review | 逐维阈值取自每集最大跳变的稳健包络，不是逐帧 median，步进保持和度制数据不误报。超阈倍数 <1.5 时降为 info：阈值本来就在分布尾部，边缘命中多是快速但连续的正常动作 |
 | `state_jump` | warning | review | state 单帧突跳（追踪丢失、重置、瞬移）。软规则（tier=soft），配置成 error 也不会自动 drop，只交人工复核 |
-| `frame_count_abnormal` | error | drop | 自适应区间，过短无法构成时序窗口 |
+| `frame_count_abnormal` | error | drop / repair(split) | 自适应区间，过短无法构成时序窗口。过长（`too_many`）且 meta 多段与物理回退点吻合时，走显式白名单改判为拆分；段数 >10、段长比 >5 或段内含局部缺陷时转复核 |
 | `timestamp_not_monotonic` | warning | repair | 用 frame_index/fps 重建时间轴 |
 | `timestamp_step_deviation` | info | keep | 掉帧或时钟抖动，仅记录 |
 | `timestamp_drift` | warning | review | `timestamp` 为文件内全局时间时，state 首末与视频窗 from/to 的偏移超过 `alignment.timestamp_drift_frames`。episode 相对时间轴没有绝对位置可比，交给下一条查时长 |
