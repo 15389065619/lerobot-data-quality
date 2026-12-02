@@ -21,7 +21,7 @@ from verticals.gait_unit.qc_rules.spatial_rules import (
 REAL_SAMPLE = (Path("data/chingmu_motiondecode/samples")
                / "1.1.Basic_Movement_Category/1.1.1.High_Dynamic_Movement"
                / "1.1.1.1.Standing_High_Jump/BM_Standing_High_Jump_00001.csv")
-REAL_URDF = Path("data/external/g1_description/g1_29dof.urdf")
+REAL_URDF = Path("tests/assets/g1_description/g1_29dof.urdf")
 
 _TINY_URDF = """<?xml version="1.0"?>
 <robot name="tiny">
