@@ -14,6 +14,7 @@
 | 给项目加规则 / 修复动作 | [项目教学文档.md](项目教学文档.md) §4 | 二次开发 checklist |
 | 查实验数字与已知边界 | [EVAL.md](EVAL.md) | 全量实测档案；含 B+ 等量对照 |
 | 复盘翻车史 | [POSTMORTEM.md](POSTMORTEM.md) | 四次「测试全绿但结论错了」的完整记录 |
+| 讲清每条规则保护模型什么 | [RULES_TO_MODEL_RISK.md](RULES_TO_MODEL_RISK.md) | 规则 → 训练失效模式映射；证据分级与面试口径 |
 | 选型对比 | [COMPARISON.md](COMPARISON.md) | 与 LeRobot 官方工具链 / lerobot-doctor / DataDoctor 的对照 |
 | 查 A/B 实验结论与决策过程 | [项目知识库.md](项目知识库.md) §4 | Kaggle 实验完整档案（A/B′/B+ 三臂 + 预注册判读规则） |
 | 看真实数据集实操记录 | [RUN_OMX_SENTRY_1.md](RUN_OMX_SENTRY_1.md) | omx_sentry_1 从导入到验收的完整现场 |
@@ -37,6 +38,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架构设计说明书 |
 | [EVAL.md](EVAL.md) | 实测数字档案 |
 | [POSTMORTEM.md](POSTMORTEM.md) | 判定错误复盘 |
+| [RULES_TO_MODEL_RISK.md](RULES_TO_MODEL_RISK.md) | 规则与模型训练脆弱点的映射 |
 | [COMPARISON.md](COMPARISON.md) | 选型对比 |
 | [RUN_OMX_SENTRY_1.md](RUN_OMX_SENTRY_1.md) | 真实数据集端到端实操记录 |
 | [面试通关秘籍.md](面试通关秘籍.md) | 面试问题与话术底稿 |

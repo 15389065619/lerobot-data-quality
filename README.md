@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-437%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-472%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -94,6 +94,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | 训练前预检 | `precheck(path, strict=True)` 只读拦截，有 drop 级 episode 抛 `DirtyDatasetError` |
 | 版本管理 | `python -m pipeline.versions commit / restore / log / diff`，内容寻址快照，回滚默认 dry-run |
 | 修复策略学习 | `python -m pipeline.tuning` 按人工复核率给出 YAML patch，人工评审后才合并 |
+| 回流接入 | `python -m pipeline.ingest --inbox ./inbox --work ./ingest_work`：一批一目录，内容指纹幂等，accepted / needs_review / rejected / failed 状态机，坏批不阻断 |
 
 ## 常用命令
 
@@ -110,11 +111,23 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | `--incremental` / `--force` | 关 | 增量复用 / 忽略缓存强制重跑 |
 | `--skip-clean` / `--skip-plots` / `--skip-pointcloud` | 关 | 跳过对应阶段 |
 
+### 回流接入（批量）
+
+收件箱下每个子目录算一个采集批次（必须是完整 LeRobot 数据集，源目录只读）：
+
+```bash
+python -m pipeline.ingest --inbox ./inbox --work ./ingest_work            # 处理新批
+python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --status   # 只看汇总
+python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --retry-failed
+```
+
+每批跑一次只读质检（默认跳过清洗与出图），按 `accepted / needs_review / rejected / failed` 写队列指针，`ingest_ledger.jsonl` 为 append-only 记录。批次指纹保证重复投递不重跑；坏批不阻断后续批，有失败批时退出码 6。accepted 只产清单与报告，不物理合并数据——合并交给官方 `lerobot-edit-dataset`。
+
 开发与测试：
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 437 passed
+python -m pytest tests      # 472 passed
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
@@ -132,6 +145,7 @@ CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%�
 | [docs/EVAL.md](docs/EVAL.md) | 全量实测记录、故障注入表、已知边界 |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | 与同生态质检工具的逐项对照与选型建议 |
 | [docs/POSTMORTEM.md](docs/POSTMORTEM.md) | 四次判定错误复盘（现象 → 证伪 → 修复 → 防回归） |
+| [docs/RULES_TO_MODEL_RISK.md](docs/RULES_TO_MODEL_RISK.md) | 规则 → 模型训练脆弱点映射；哪些结论有实验支撑、哪些只是机制推理 |
 
 ## 技术栈与数据格式
 
