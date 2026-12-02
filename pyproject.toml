@@ -43,6 +43,7 @@ lerobot-data-quality-version = "pipeline.versions:main"
 lerobot-data-quality-tune = "pipeline.tuning:main"
 lerobot-data-quality-dashboard = "ui.dashboard_server:main"
 lerobot-data-quality-ingest = "pipeline.ingest:main"
+lerobot-data-quality-bvh = "verticals.gait_unit.bvh_report:main"
 
 # 覆盖率门槛只升不降；当前门槛低于本机基线，留出跨平台差异余量
 [tool.coverage.run]
