@@ -510,10 +510,12 @@ def test_image_features_are_not_treated_as_video(tmp_path):
     assert all("frame_mismatch" not in r.reasons for r in result.results.values())
 
 
-def test_streaming_stats_skipped_when_sampling_partial(tmp_path):
-    """流式只采样 N 个 episode 时，子集均值不能拿来判定全量 stats 过期。
+def test_streaming_stats_uses_full_mean_not_prefix(tmp_path):
+    """M2 回归：stats 时效性不再看前 N 集，改在 Pass 2 用全量均值。
 
-    libero_10_image（379 集，采样 200）实测偏差 2.5e-08 却报 stats_stale。
+    旧实现只采样前 200 集，libero_10_image（379 集）前段与全量分布不同，
+    实测偏差 2.5e-08 却报 stats_stale。现在即使显式把采样上限设成 1，
+    也应按全量判断，既不能假阳性，也不能因“不可比”直接跳过。
     """
     path = build_dataset(tmp_path / "ds", {0: smooth_episode(20, seed=41),
                                            1: smooth_episode(20, seed=42)})
@@ -522,7 +524,17 @@ def test_streaming_stats_skipped_when_sampling_partial(tmp_path):
     result = validate_dataset(dataset, config, streaming=True)
 
     assert all(i.code != "stats_stale" for i in result.dataset_issues)
-    assert any("不可比" in why for why in result.skipped_checks.values())
+    assert "stats_stale" not in result.skipped_checks
+
+
+def test_streaming_detects_stale_stats_with_full_mean(tmp_path):
+    path = build_dataset(tmp_path / "ds", {ep: smooth_episode(40, seed=ep) for ep in range(4)},
+                         stale_stats=True)
+    result = validate_dataset(load_dataset(path), load_config(robot_type="test_robot"),
+                              streaming=True)
+    issue = next((i for i in result.dataset_issues if i.code == "stats_stale"), None)
+    assert issue is not None
+    assert issue.detail["max_relative_deviation"] > issue.detail["tolerance"]
 
 
 def test_sign_flip_only_ignored_inside_quaternion_dims():

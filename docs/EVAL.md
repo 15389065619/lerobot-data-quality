@@ -188,18 +188,18 @@ M1 和 M4 错在**危险的那一面**：不是把好的说成坏的，是把没
 
 dual-lidar 的 12 个 state 维，最终阈值 **12/12 全部等于 `abs_floor`**：自适应项 `med + 3·1.4826·MAD` 逐维只有 0.0115–0.0467，而 floor 按 30 Hz 标定后是 1.0/帧（[context.py:271](../pipeline/validator/context.py) `floor = abs_floor · ref_fps / eff_fps`）。全库 52067 帧实测最大逐帧 Δ = 0.352 → 规则只在 >1.0 时报，对 0.35–1.0 这一段（典型尾部 p99.9 = 0.040 的 9–25 倍）不敏感。`config/default.yaml:95` 已注明 floor 是「弧度/米混用数据集的兜底」，所以这是「换机器人不改代码」换来的代价：低速高精度机型上 `state_jump` 退化为只抓灾难性瞬移。同一现象在 120 Hz 的 chingmu_subset 上是 36 维里 32 维落在 floor（0.250/帧）。
 
-#### 这 4 条现在的状态：已定位，**未修**
+#### 这 4 条现在的状态：M1 / M2 / M3 / M4 均已处理
 
-我只做了定位和复算，没有动流水线代码——四条的修法代价不同，不宜在同一批里一起改：
+M1/M2/M3 已在 2026-12-02 修复并用 libero 复验；M4 复核代码时发现无 action 分支其实已写全三条 skipped，只是缺回归用例和文档更新，本次一并补齐。
 
-| # | 建议修法 | 为什么没顺手改 |
+| # | 状态与修法 | 验证结果 |
 |---|---|---|
-| M1 | 流式分片时聚合 `episode_index → task_index`（每集一个整数，不需要留整表），让 `task_of()` 在不加载帧时也能解析 | 会改 `--streaming`、precheck **以及清洗产物复检**的既有结论，17 个数据集那一轮的 disposition 需要重跑一遍才能继续引用 |
-| M2 | 把 200 集**前缀**换成蓄水池采样（统计侧已有 `Welford + reservoir`，复用即可），或在 detail 里写死「基于前 N 集」 | 换采样会改变所有历史 `stats_stale` 数值，含 [POSTMORTEM 案例 2](POSTMORTEM.md) 引用的 0.15 / 1.57 / 3.63 三个数，得同步改写 |
-| M3 | 二选一：`frame_count` 上限按 `task_index` 分组算；或给过长侧补上和 `action_jump` 一样的边际降级（<1.5× 降 review） | 分组算会遇到小样本问题——task 6 只有 29 集，MAD 本身不稳；这条要先定「按任务分组」是否是想要的语义，不是纯工程 |
-| M4 | 无 action 分支把 `nan_action` / `duplicate_episode` 一并写进 `skipped_checks`，而不是只留 `action_jump` 一个代理键 | 代价最小、方向最该修（把没跑的检查报成通过），改完要加一条负向用例 |
+| M1 | **已修**：`_validate_non_video` 直接从当前 episode 的帧数据解析 `task_index`，不再依赖整表 `dataset.frames`；流式、precheck、清洗产物复检共用这条路径 | libero：precheck 从 1692 条 review 降为 **0**，全量 `missing_task` 仍为 0 |
+| M2 | **已修**：stats 时效性改为全量精确均值——内存模式分块累计整表；流式在 Pass 2 逐行累计 state 的 sum/count，且两条路径统一按「整行所有维度有限」过滤 | libero：`stats_stale` 假阳性消失（旧实现偏差 0.4809，全量均值后 0）；含部分 NaN 的数据两条路径结论一致 |
+| M3 | **已修**：仅 auto 自适应上限做边际降级——界外 1.5 倍以内 warning，超过仍 error；manual / fixed 是显式硬边界，不降级。阈值可配 `frame_count.downgrade_ratio` | libero ep306 505/496≈1.02×：`drop` → **review**；全量 drop 从 1 降为 0 |
+| M4 | **已具备 + 补测试**：无 action 分支已把 `action_jump` / `nan_action` / `duplicate_episode` 一并写入 `skipped_checks`；本次新增内存/流式双路径回归用例 | 无 action 数据集不再出现「检查通过」的假象 |
 
-M4 是四条里唯一「不改结论、只改报告诚实度」的，真要排优先级我把它放第一个；M1 让三条路径给出互相矛盾的结论——同一份数据全量判 `review 0`、流式判 1693 条 review，而清洗后自检又对刚产出的干净副本给出 1692 条 review，这对用户最致命，因为第三种连我自己都会被误导。
+M1 修复前，同一份数据全量判 `review 0`、流式判 1693 条 review，而清洗后自检又对刚产出的干净副本给出 1692 条 review；这三条路径现在已一致。
 
 #### 复现
 

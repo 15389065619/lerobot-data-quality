@@ -48,6 +48,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
             # MAD=0 且存在离散时的最小宽度（median ± max(1, ceil(ratio×median))）；
             # 1% 对应 239 帧 ±3，覆盖 ±1~2 帧的录制抖动，截断级离群仍在界外
             "mad0_min_width_ratio": 0.01,
+            # 过长侧界外 1.5 倍以内降 warning（进复核而非剔除）：
+            # 跨任务池化的上限会让长任务集的合法尾部贴边
+            "downgrade_ratio": 1.5,
         },
         # action 跳变：逐维阈值 = max(abs_floor, median(每集最大|Δ|) + k * 1.4826 * MAD(每集最大|Δ|))
         # 按每集峰值而非逐帧 |Δ| 建模，避免步进保持型 action 的 median 被大量 0 拉崩
@@ -86,6 +89,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # 重复采样：action 序列量化后做指纹
         "duplicate_episode": {"enabled": True, "quantize_decimals": 3},
         # stats.json 时效性：与实测均值的相对偏差
+        # sample_episodes 已不参与 stats_stale 判定（改为全量精确均值），
+        # 保留该键只为兼容旧配置，strict 校验不会因它报未知键
         "stale_stats": {"enabled": True, "mean_rel_tolerance": 0.05, "sample_episodes": 200},
         # 边界裁剪：NaN 只出现在首尾时优先修而不删
         "boundary_trim": {"enabled": True, "max_ratio": 0.25},

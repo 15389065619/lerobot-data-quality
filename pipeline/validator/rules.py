@@ -567,22 +567,33 @@ def check_frame_count(res: EpisodeResult, bounds: dict[str, Any], config: dict[s
     """帧数区间检查。
 
     方向决定严重度：过短降为 warning 交人工复核——任务步数本就少的合法数据
-    （如 LIBERO）容易被自适应下限误杀；过长通常意味着拼接失败或未正确切分，
-    保持 error 并剔除。
+    （如 LIBERO）容易被自适应下限误杀；过长默认 error。仅当上限来自 auto
+    自适应推导时，界外 1.5 倍以内降 warning——跨任务池化的上限会让长任务集
+    的合法尾部贴边；manual / fixed 是显式硬边界，不降级。
     """
     n = res.frame_count
     low, high = int(bounds["min"]), int(bounds["max"])
     if low <= n <= high:
         return
     too_short = n < low
+    exceed_ratio = (n / high) if high > 0 else float("inf")
+    downgrade_ratio = float(cfg_get(config, "frame_count.downgrade_ratio", 1.5))
+    # 只在 auto 推导区间上做边际降级：manual 的 min/max 是用户显式业务硬约束，
+    # 不因统计口径被悄悄放宽；fixed 同理保持硬边界。
+    marginal_long = (
+        str(bounds.get("mode", "auto")) == "auto"
+        and not too_short
+        and exceed_ratio < downgrade_ratio
+    )
     res.add(
         "frame_count_abnormal",
-        severity="warning" if too_short else None,
+        severity="warning" if (too_short or marginal_long) else None,
         frame_count=n,
         min_allowed=low,
         max_allowed=high,
         direction="too_few" if too_short else "too_many",
         direction_label="过短" if too_short else "过长",
+        exceed_ratio=round(exceed_ratio, 4),
         how_derived=f"median={bounds.get('median')} mad={bounds.get('mad')} mode={bounds.get('mode')}",
     )
 
@@ -960,12 +971,29 @@ def check_frame_mismatch(
         )
 
 
-def check_task(res: EpisodeResult, ep_index: int, dataset: LeRobotDatasetView) -> None:
+def check_task(
+    res: EpisodeResult,
+    ep_index: int,
+    dataset: LeRobotDatasetView,
+    *,
+    task: str | None = None,
+    has_task_index: bool | None = None,
+) -> None:
+    """任务描述缺失检查。
+
+    ``task`` / ``has_task_index`` 允许调用方直接传入当前 episode 的解析结果：
+    流式质检不驻留整张逐帧表，``dataset.frames`` 是空的，不能再靠它查
+    ``task_index``（否则流式/precheck 会把所有集误判成 missing_task）。
+    """
     if not dataset.locator_available:
         return  # 同上：任务信息定位不到 ≠ 任务缺失
-    if dataset.task_of(ep_index):
+    if task is None:
+        task = dataset.task_of(ep_index)
+    if task:
         return
-    if "task_index" not in dataset.frames.columns and not dataset.tasks:
+    if has_task_index is None:
+        has_task_index = "task_index" in dataset.frames.columns
+    if not has_task_index and not dataset.tasks:
         res.add("missing_task", reason="不存在任务描述字段（task_index / tasks）")
     elif not dataset.tasks:
         res.add("missing_task", reason="meta/tasks 为空或缺失，task_index 无法解析")
