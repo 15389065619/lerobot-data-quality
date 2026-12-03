@@ -133,11 +133,12 @@ def inject_random(clip: GaitClip, rng: np.random.Generator) -> tuple[GaitClip, l
 def _angle_motion_clip(clip: GaitClip) -> MotionClip | None:
     """GaitClip 局部旋转角 → 通道级 MotionClip（mad_jump 的骨骼域入口）。
 
-    角度语义与 ir.quat_angle 一致：2·acos(clamp(w))（向量化，逐帧×关节）。
+    角度语义与 ir.quat_angle 一致：2·acos(|w|)（向量化，逐帧×关节）。
+    取 |w| 是 q≡-q 归一：w<0 只是同一旋转的补角表示，不应当成更大的偏转。
     """
     if clip.rotations is None:
         return None
-    angles = 2.0 * np.arccos(np.clip(clip.rotations[..., 0], -1.0, 1.0))
+    angles = 2.0 * np.arccos(np.clip(np.abs(clip.rotations[..., 0]), 0.0, 1.0))
     return MotionClip(fps=clip.fps, channel_names=clip.joint_names,
                       channels=angles, source={"source": "angle_channels"})
 

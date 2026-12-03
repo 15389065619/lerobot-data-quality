@@ -44,7 +44,8 @@ def _runs(flags: np.ndarray) -> list[tuple[int, int]]:
 
 
 def rule_mad_jump(clip: MotionClip, k: float = 6.0,
-                  skip_channel_patterns: list[str] | None = None) -> list[dict]:
+                  skip_channel_patterns: list[str] | None = None,
+                  mad_floor_rel: float = 1e-3) -> list[dict]:
     """每通道稳健 Z 跳变：|x−median|/MAD 超过 k 倍判跳变（NaN 不参与统计）。
 
     skip_channel_patterns：fnmatch 模式，匹配的通道整条跳过（不动统计）。
@@ -52,8 +53,15 @@ def rule_mad_jump(clip: MotionClip, k: float = 6.0,
     （校准：Standing_High_Jump k=6 时 root_pos_z 独占 1055/4740 帧），
     详见 profiles.py。
 
-    MAD=0 的通道（常值/半常值）跳过——由 rule_constant_channel 单独留痕，
-    否则稳健 Z 的分母为零会产生假警报。
+    mad_floor_rel：MAD 相对值域的可信下限（默认 1e-3）。MAD/span 低于该值的
+    通道（长期停在某角度的手指、双峰分布）被认为 **MAD 不是可信尺度**，
+    整条跳过，留给 rule_constant_channel / 后续模态感知规则。
+
+    为什么是「跳过」而不是「把 MAD 夹到下限」：夹下限在数学上无法抑制误报——
+    max|x−median| ≥ span/2，所以夹到 1e-3·span 后 z_max ≥ 337 ≫ k，
+    任何非常值通道都会在极值帧报警。LAFAN1 实测指尖 MAD/span≈4e-5、
+    max_z≈22552，夹下限只是把 2 万降到几百，报警帧数不变。跳过才是
+    「分母不可信就不做统计推断」的正确姿态。
     """
     patterns = skip_channel_patterns or []
     findings = []
@@ -67,7 +75,8 @@ def rule_mad_jump(clip: MotionClip, k: float = 6.0,
             continue
         med = float(np.median(x[valid]))
         mad = float(np.median(np.abs(x[valid] - med)))
-        if mad <= 0:
+        span = float(np.ptp(x[valid]))          # max − min，作为通道尺度参考
+        if mad <= 0 or mad < mad_floor_rel * span:
             continue
         z = np.zeros(clip.n_frames)
         # 稳健 Z 的标准定义：|x − median| / (1.4826·MAD)
@@ -77,7 +86,7 @@ def rule_mad_jump(clip: MotionClip, k: float = 6.0,
         if runs:
             findings.append({
                 "rule": "mad_jump", "channel": name, "k": k,
-                "median": med, "mad": mad,
+                "median": med, "mad": mad, "span": span,
                 "runs": runs, "n_flagged": int(flags.sum()),
                 "max_z": round(float(z.max()), 2),
             })

@@ -13,6 +13,7 @@ from verticals.gait_unit.defects import (
     inject_joint_limit,
     make_clean_clip,
 )
+from verticals.gait_unit.ir import quat_from_axis_angle
 from verticals.gait_unit.qc_rules.skeleton_rules import (
     rule_bone_length_drift,
     rule_joint_rotation_limit,
@@ -44,14 +45,53 @@ def test_timestamp_duplicates_finds_coarse_stamps():
 
 def test_joint_rotation_limit_finds_injected_overrotation():
     clip = make_clean_clip(seconds=10.0)
+    # 附加 160°：基线 ~17° + 160° = 177°（q≡-q 归一后仍 >170°）。
+    # 不用 200°：17°+200°=217° 与 143° 是同一个旋转，按 |w| 归一后
+    # 属"未超限"，那正是本次修复要消除的误报（见下方双覆盖测试）。
     injected, manifest = inject_joint_limit(clip, joint="ShankL",
-                                            axis="X", extra_deg=200.0)
+                                            axis="X", extra_deg=160.0)
     findings = rule_joint_rotation_limit(injected, max_deg=170.0)
     shank = [f for f in findings if f["joint"] == "ShankL"]
-    assert shank, "基线 ~17° + 附加 200° = 217°，应超 170° 阈"
+    assert shank, "基线 ~17° + 附加 160° = 177°，应超 170° 阈"
     assert shank[0]["max_observed_deg"] > 170.0
     # 干净 clip 无超限
     assert rule_joint_rotation_limit(clip, max_deg=170.0) == []
+
+
+def test_joint_rotation_limit_ignores_quaternion_double_cover():
+    """q 与 -q 是同一旋转：217°（w<0）归一后是 143°，不应判超限。"""
+    clip = make_clean_clip(seconds=5.0)
+    injected, _ = inject_joint_limit(clip, joint="ShankL",
+                                     axis="X", extra_deg=200.0)
+    findings = rule_joint_rotation_limit(injected, max_deg=170.0)
+    assert not [f for f in findings if f["joint"] == "ShankL"], \
+        "217° 与 143° 表示同一旋转，按 2·acos(|w|) 归一后不应超限"
+
+
+def test_joint_rotation_limit_exempts_root():
+    """根关节的局部旋转是全身朝向（转身合法），默认豁免。"""
+    clip = make_clean_clip(seconds=3.0)
+    rotated = clip.copy()
+    rotated.rotations[:, 0] = quat_from_axis_angle((0, 0, 1), math.radians(179))
+    assert rule_joint_rotation_limit(rotated, max_deg=170.0) == []
+    flagged = rule_joint_rotation_limit(rotated, max_deg=170.0, exempt_root=False)
+    assert any(f["joint"] == "Hips" for f in flagged), \
+        "关掉豁免后应能复现根关节误报（证明豁免确实生效）"
+
+
+def test_joint_rotation_limit_normalizes_soma_rest_pose():
+    """SOMA absolute_pose：通道里含静止姿态，减掉 rest 后不应超限。"""
+    clip = make_clean_clip(seconds=3.0)
+    j = clip.joint_names.index("ShankL")
+    q_rest = quat_from_axis_angle((0, 1, 0), math.radians(175))
+    moved = clip.copy()
+    moved.rotations[:, j] = q_rest
+    assert rule_joint_rotation_limit(moved, max_deg=170.0), \
+        "不减 rest 时 175° 应被报超限"
+    rest = np.tile(np.array([1.0, 0.0, 0.0, 0.0]), (clip.n_joints, 1))
+    rest[j] = q_rest
+    assert rule_joint_rotation_limit(moved, max_deg=170.0, rest_rotations=rest) == [], \
+        "减掉 rest 后相对偏转为 0，不应报超限"
 
 
 def test_bone_length_drift_finds_subtree_drift():

@@ -39,7 +39,7 @@ import numpy as np
 
 __all__ = [
     "GaitClip", "validate_clip", "bone_lengths",
-    "quat_from_axis_angle", "quat_mul", "quat_rotate", "quat_angle",
+    "quat_from_axis_angle", "quat_mul", "quat_rotate", "quat_angle", "quat_conj",
 ]
 
 
@@ -76,9 +76,19 @@ def quat_rotate(q, v):
     return np.array([r[1], r[2], r[3]])
 
 
+def quat_conj(q):
+    """四元数共轭 (w, -x, -y, -z)＝单位四元数的逆（q 与 -q 表示同一旋转）。"""
+    return (q[0], -q[1], -q[2], -q[3])
+
+
 def quat_angle(q) -> float:
-    """四元数表示的旋转角（弧度）＝ 2·acos(w)。用于关节超限检测。"""
-    return 2.0 * math.acos(max(-1.0, min(1.0, float(q[0]))))
+    """四元数表示的旋转角（弧度）＝ 2·acos(|w|)，范围 [0, π]。
+
+    取 |w| 是因为 q 与 -q 表示**同一个旋转**：直接对 w 取 acos 会把
+    98° 报成 262°（w<0 时的补角），让关节超限规则在转身/跨 180° 的
+    干净数据上产生系统性误报。该归一与 scipy Rotation.magnitude 一致。
+    """
+    return 2.0 * math.acos(min(1.0, abs(float(q[0]))))
 
 
 # IR 主结构

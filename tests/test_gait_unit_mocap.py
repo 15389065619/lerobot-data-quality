@@ -117,6 +117,40 @@ def test_rule_mad_jump_finds_injected_spike():
     assert "dof_left_knee_joint(rad)" not in by_ch, "干净通道不应误报"
 
 
+def test_rule_mad_jump_skips_mad_collapse_channels():
+    """MAD/值域 < 1e-3 的通道（长期静止后换姿态）不应被当成跳变。
+
+    修复前：MAD≈1e-8 而值域≈1，z 冲到 1e7，200 帧全被标成跳变；
+    修复后：MAD 相对值域过小 = 尺度不可信，整条跳过（留给常值通道规则）。
+    """
+    T = 1000
+    rng = np.random.default_rng(3)
+    near_const = 1e-8 * rng.standard_normal(T)   # 长期停在 0 附近
+    near_const[800:] = 1.0                        # 少数帧换到另一姿态
+    clean = np.sin(np.arange(T) * 0.05)           # 正常动态通道作为对照
+    clip = MotionClip(fps=120.0,
+                      channel_names=("finger", "leg"),
+                      channels=np.stack([near_const, clean], axis=1),
+                      source={"source": "synthetic"})
+    findings = rule_mad_jump(clip, k=6.0)
+    names = {f["channel"] for f in findings}
+    assert "finger" not in names, "MAD 塌缩通道应跳过，而不是报 200 帧跳变"
+    assert "leg" not in names, "干净动态通道不应误报"
+
+
+def test_rule_mad_jump_still_finds_real_spike_on_normal_channel():
+    """下限只挡不可信尺度，不牺牲正常通道的真实尖峰。"""
+    T = 600
+    rng = np.random.default_rng(5)
+    x = np.sin(np.arange(T) * 0.05) + 0.01 * rng.standard_normal(T)
+    x[300] += 10.0
+    clip = MotionClip(fps=120.0, channel_names=("joint",),
+                      channels=x[:, None], source={"source": "synthetic"})
+    findings = rule_mad_jump(clip, k=6.0)
+    assert len(findings) == 1
+    assert (300, 301) in [tuple(r) for r in findings[0]["runs"]]
+
+
 def test_rule_nan_runs_finds_injected_runs():
     clip = _fixture_clip()
     findings = rule_nan_runs(clip)
