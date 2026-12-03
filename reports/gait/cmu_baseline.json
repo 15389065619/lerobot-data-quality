@@ -1,0 +1,36 @@
+{
+  "k": 6.0,
+  "min_clips": 10,
+  "note": "rate=命中帧×通道/(T×C)×1000；ci95_pct=196/√runs 的 run 级泊松近似；n_clips 不足的类别只作观察，不作基线",
+  "aggregate": {
+    "n_clips": 113,
+    "frames": 198095,
+    "cells": 41996140,
+    "flagged": 5130,
+    "runs": 1765,
+    "rate_per_1k_cells": 0.122,
+    "ci95_pct": 4.7
+  },
+  "categories": {
+    "unknown": {
+      "n_clips": 113,
+      "frames": 198095,
+      "cells": 41996140,
+      "flagged": 5130,
+      "runs": 1765,
+      "rate_per_1k_cells": 0.122,
+      "ci95_pct": 4.7
+    }
+  },
+  "insufficient": {},
+  "_provenance": {
+    "source": "data\\external\\cmu_mocap_sample",
+    "kind": "bvh",
+    "n_files": 113,
+    "n_errors": 0,
+    "channel_domain": "joint_angle",
+    "k": 6.0,
+    "skip_patterns": [],
+    "note": "run 级 CI；n_clips < min_clips 的类别不作为基线"
+  }
+}
