@@ -418,19 +418,49 @@ def _check_stats_staleness(
                 "需全量运行才能判定 stats 是否过期"
             )
         return None
-    limit = int(cfg_get(config, "stale_stats.sample_episodes", 200))
-    if "episode_index" in dataset.frames.columns:
-        rows = dataset.frames[dataset.frames["episode_index"].isin(dataset.episode_indices[:limit])]
-    else:
-        # 非标准字段名：没有 episode 标识时用整表均值，仍能做 stats 时效性判定
-        rows = dataset.frames
-    arr = _as_float_matrix(rows[STATE_KEY])
-    if arr is None:
+    # 全部 episode 的精确均值：采样前 N 集会在「前后分布不同」时产生假阳性，
+    # 也会在「前 N 集恰好一致、后面漂移」时漏报。分块累计，避免把整列 state
+    # 一次性转成 Python list + float64 矩阵（千万帧级会多占数 GB）。
+    actual_mean = _chunked_finite_mean(dataset.frames[STATE_KEY])
+    if actual_mean is None:
         return None
-    arr = arr[np.isfinite(arr).all(axis=1)]
-    if arr.size == 0:
+    return _stats_staleness_issue(dataset.stats, actual_mean, config)
+
+
+def _chunked_finite_mean(series: pd.Series, chunk_size: int = 100_000) -> np.ndarray | None:
+    """按块计算「整行所有维度有限」的帧均值，内存 O(chunk_size × dims)。"""
+    total: np.ndarray | None = None
+    count = 0
+    width: int | None = None
+    for start in range(0, len(series), chunk_size):
+        chunk = series.iloc[start:start + chunk_size]
+        if chunk.empty:
+            continue
+        try:
+            arr = np.asarray(chunk.to_list(), dtype=float)
+        except (TypeError, ValueError):
+            return None
+        if arr.ndim == 0:
+            return None
+        if arr.ndim == 1:
+            arr = arr.reshape(-1, 1)
+        elif arr.ndim > 2:
+            arr = arr.reshape(arr.shape[0], -1)
+        if arr.size == 0:
+            continue
+        if width is None:
+            width = int(arr.shape[1])
+            total = np.zeros(width, dtype=float)
+        elif arr.shape[1] != width:
+            # 跨块维度不一致：与整表 ragged 转换失败的行为一致，跳过判定
+            return None
+        arr = arr[np.isfinite(arr).all(axis=1)]
+        if arr.size:
+            total += arr.sum(axis=0)
+            count += int(arr.shape[0])
+    if total is None or count == 0:
         return None
-    return _stats_staleness_issue(dataset.stats, arr.mean(axis=0), config)
+    return total / count
 
 
 def _stats_staleness_issue(

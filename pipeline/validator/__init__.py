@@ -261,6 +261,25 @@ def validate_dataset(
     return result
 
 
+def _task_label_from_episode(ep_df: pd.DataFrame, dataset: LeRobotDatasetView) -> str:
+    """从当前 episode 的帧数据解析任务名。
+
+    流式质检和 precheck 不加载整张逐帧表（``dataset.frames`` 为空），
+    但 Pass 2 的每个 episode 切片都带 ``task_index``，从这里查 tasks 映射，
+    不依赖整表，也不会再误报 missing_task。
+    """
+    if "task_index" not in ep_df.columns or ep_df.empty:
+        return ""
+    vals = pd.to_numeric(ep_df["task_index"], errors="coerce").dropna()
+    if vals.empty:
+        return ""
+    try:
+        ti = int(vals.iloc[0])
+    except (TypeError, ValueError):
+        return ""
+    return str(dataset.tasks.get(ti, "")).strip()
+
+
 def _validate_non_video(
     ep_df: pd.DataFrame,
     ep_index: int,
@@ -300,12 +319,15 @@ def _validate_non_video(
         skipped.setdefault("action_jump", f"不存在 {ACTION_KEY} 列")
         skipped.setdefault("nan_action", f"不存在 {ACTION_KEY} 列")
         skipped.setdefault("duplicate_episode", f"不存在 {ACTION_KEY} 列")
-
     check_frame_count(res, ctx.frame_bounds, config)
     check_timestamp(ep_df, res, config, dataset.fps)
     check_alignment(ep_df, res, dataset, config, dataset.fps)
     check_meta_consistency(res, ep_index, dataset)
-    check_task(res, ep_index, dataset)
+    check_task(
+        res, ep_index, dataset,
+        task=_task_label_from_episode(ep_df, dataset) or None,
+        has_task_index="task_index" in ep_df.columns,
+    )
     return res
 
 

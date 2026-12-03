@@ -354,10 +354,11 @@ def test_short_episode_is_warning_and_review(tmp_path):
     # MAD=0 且有离散时改用最小宽度（G4）：median 40、ratio 1% → [39, 41]
     assert detail["min_allowed"] == 39 and detail["max_allowed"] == 41
 
+    # 60/41 ≈ 1.46 倍：边际过长，降 warning 进复核，不再硬剔除
     long = result.results[4]
     assert "frame_count_abnormal" in long.reasons
-    assert result.severity_of(long) == "error"
-    assert decisions[4].disposition == "drop"
+    assert result.severity_of(long) == "warning"
+    assert decisions[4].disposition == "review"
     assert long.details["frame_count_abnormal"]["direction"] == "too_many"
     assert long.details["frame_count_abnormal"]["direction_label"] == "过长"
 
@@ -399,6 +400,7 @@ def test_manual_frame_bounds_override_auto(tmp_path):
     assert result.severity_of(short) == "warning"
     assert decisions[2].disposition == "review"
 
+    # manual 是显式硬约束：60 > max=50 即使不到 1.5 倍也必须 error/drop
     long = result.results[3]
     assert long.details["frame_count_abnormal"]["direction_label"] == "过长"
     assert result.severity_of(long) == "error"
@@ -416,7 +418,7 @@ def test_manual_frame_bounds_single_side(tmp_path):
     assert bounds["mode"] == "manual"
     assert bounds["max"] == 30
     assert bounds["source"] == {"min": "auto", "max": "manual"}
-    # 40 帧超上限：error + drop
+    # manual 上限是硬约束：40 帧超上限即 error + drop，不享受 1.5 倍边际降级
     assert result.severity_of(result.results[2]) == "error"
     assert decisions[2].disposition == "drop"
 

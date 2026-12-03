@@ -74,6 +74,24 @@ def test_renamed_state_and_action_columns_degrade_gracefully(tmp_path):
     json.dumps(report, ensure_ascii=False)
 
 
+def test_missing_action_marks_all_action_rules_skipped(tmp_path):
+    """M4 回归：没有 action 列时，三条依赖 action 的规则都要进 skipped_checks。
+
+    只写 action_jump 会让报告看起来像「nan_action / duplicate_episode 已通过」，
+    实际根本没跑。
+    """
+    root = _basic_dataset(tmp_path / "no_action")
+    _drop_column(root, "action")
+    config = load_config(robot_type="test_robot")
+
+    for streaming in (False, True):
+        dataset = load_dataset(root, load_frames=not streaming)
+        validation = validate_dataset(dataset, config, streaming=streaming)
+        for code in ("action_jump", "nan_action", "duplicate_episode"):
+            assert code in validation.skipped_checks, (streaming, code)
+            assert "action" in validation.skipped_checks[code]
+
+
 def test_missing_timestamp_column_reports_reason_without_crash(tmp_path):
     """timestamp 列缺失：逐集记录「缺少 timestamp 列」，内存/流式两条路径都不崩溃。"""
     root = _basic_dataset(tmp_path / "no_timestamp")

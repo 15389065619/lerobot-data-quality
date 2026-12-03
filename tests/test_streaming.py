@@ -38,14 +38,11 @@ def test_streaming_matches_in_memory(normal_dataset):
 
 def test_streaming_tolerates_mixed_state_dims():
     """不同 episode 的 state 宽度不一致时，流式质检不应在 np.vstack 处抛 ValueError。"""
-    from pipeline.validator.streaming import _finite_mean, _stack
+    from pipeline.validator.streaming import _stack
 
     a6 = np.full((3, 6), 1.0)
     a7 = np.full((3, 7), 2.0)
 
-    mean = _finite_mean([a6, a7])
-    assert mean is not None and mean.shape == (6,)
-    np.testing.assert_allclose(mean, np.ones(6))
     assert _stack([a6, a7]).shape == (3, 6)
 
 
@@ -66,6 +63,59 @@ def test_streaming_flags_dirty_episode(tmp_path):
     assert "nan_state" in streamed.results[1].reasons
     assert "duplicate_episode" in streamed.results[2].reasons
     assert streamed.results[2].details["duplicate_episode"]["duplicate_of"] == 0
+
+
+def test_streaming_resolves_task_without_episode_tasks_column(tmp_path):
+    """M1 回归：meta/episodes 没有 tasks 列时，流式与预检也要能从帧内 task_index 解析任务。
+
+    LIBERO 就是这种结构：meta 的 14 列里没有任务列，任务只存在于逐帧 task_index。
+    旧实现只查整表 frames，流式下 frames 为空 → 1692 集全被判 missing_task。
+    """
+    from pipeline.precheck import precheck
+
+    episodes = {
+        0: {**smooth_episode(40, seed=1), "task_index": 1},
+        1: {**smooth_episode(40, seed=2), "task_index": 0},
+    }
+    root = build_dataset(tmp_path / "no_task_col", episodes)
+
+    # 删掉 meta/episodes 的 tasks 列，模拟 LIBERO 的元数据结构
+    ep_path = root / "meta" / "episodes" / "chunk-000" / "file-000.parquet"
+    pq.write_table(pq.read_table(ep_path).drop(["tasks"]), ep_path)
+
+    config = load_config(robot_type="test_robot")
+    full = validate_dataset(load_dataset(root), config)
+    streamed = validate_dataset(load_dataset(root, load_frames=False), config, streaming=True)
+
+    for result in (full, streamed):
+        assert all("missing_task" not in res.reasons for res in result.results.values())
+
+    pre = precheck(root)
+    assert pre.review == 0 and pre.drop == 0
+    assert pre.keep == 2
+
+
+def test_streaming_stats_nan_rows_match_in_memory(tmp_path):
+    """M2 回归：含部分 NaN 的 state，内存与流式的 stats 均值口径必须一致。
+
+    后 10 帧 dim0=NaN、dim1=1000：按整行过滤应只保留前 10 帧（dim1 均值 0）；
+    若流式按逐维统计，dim1 会变成 500，从而与内存得出相反的 stats_stale 结论。
+    """
+    state = np.zeros((20, 3), dtype=np.float32)
+    state[:10, 0] = 100.0
+    state[10:, 0] = np.nan
+    state[10:, 1] = 1000.0
+    ep = smooth_episode(20, seed=7)
+    root = build_dataset(tmp_path / "nan_stats", {0: {"state": state, "action": ep["action"]}})
+
+    config = load_config(robot_type="test_robot")
+    full = validate_dataset(load_dataset(root), config)
+    stream = validate_dataset(load_dataset(root, load_frames=False), config, streaming=True)
+
+    full_codes = sorted(i.code for i in full.dataset_issues)
+    stream_codes = sorted(i.code for i in stream.dataset_issues)
+    assert full_codes == stream_codes
+    assert "stats_stale" not in full_codes
 
 
 # 特殊布局

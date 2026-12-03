@@ -28,7 +28,13 @@ import math
 
 import numpy as np
 
-from verticals.gait_unit.ir import GaitClip, bone_lengths, quat_angle
+from verticals.gait_unit.ir import (
+    GaitClip,
+    bone_lengths,
+    quat_angle,
+    quat_conj,
+    quat_mul,
+)
 
 __all__ = [
     "rule_timestamp_gaps",
@@ -86,26 +92,50 @@ def rule_timestamp_duplicates(clip: GaitClip) -> list[dict]:
 
 
 def rule_joint_rotation_limit(clip: GaitClip, max_deg: float = 170.0,
-                              joints: tuple[str, ...] | None = None) -> list[dict]:
+                              joints: tuple[str, ...] | None = None,
+                              exempt_root: bool = True,
+                              rest_rotations: np.ndarray | None = None) -> list[dict]:
     """关节局部旋转角超限（粗探针）：局部旋转相对单位四元数的总旋转角
     超过 max_deg 的帧段。
 
     局部旋转角 = |角度(quat)|，即相对静止姿态的总偏转——不做逐关节
     解剖学限位表（那个需要人体模型，Tier 2 接线）。默认 170°：正常
     动作极少有单关节相对父系偏转超过它。
+
+    两个必要的归一化（2026-12-03 真实数据复盘）：
+      - exempt_root：根关节的"局部旋转"其实是**全身朝向**，转身 180° 合法，
+        对它查 170° 只会产生假阳；默认按 parents<0 识别根并跳过。
+      - rest_rotations：源骨架的静止姿态（(J,4) wxyz，如 SOMA 的 BVH 把
+        T-pose 朝向烘进通道，absolute_pose=True）。传入后按
+        q_rel = q_rest⁻¹ ⊗ q_t 计算偏转，否则 T-pose 本身就会被算成偏转。
     """
     if clip.rotations is None:
         return [{"rule": "joint_rotation_limit", "skipped": True,
                  "reason": "clip 无旋转数据（点级 IR），规则不适用"}]
     target = joints or clip.joint_names
     limit_rad = math.radians(max_deg)
+
+    roots: set[int] = set()
+    if exempt_root:
+        if clip.parents is not None:
+            roots = {i for i, p in enumerate(clip.parents) if p < 0}
+        elif clip.joint_names:
+            roots = {0}                      # 无层级信息时按约定首关节为根
+
     findings = []
     for name in target:
         if name not in clip.joint_names:
             continue
         j = clip.joint_names.index(name)
-        angles = np.array([quat_angle(tuple(clip.rotations[f, j]))
-                           for f in range(clip.n_frames)])
+        if j in roots:
+            continue
+        angles = []
+        for f in range(clip.n_frames):
+            q = tuple(clip.rotations[f, j])
+            if rest_rotations is not None:
+                q = quat_mul(quat_conj(tuple(rest_rotations[j])), q)
+            angles.append(quat_angle(q))
+        angles = np.array(angles)
         flags = angles > limit_rad
         runs = _runs(flags)
         if runs:

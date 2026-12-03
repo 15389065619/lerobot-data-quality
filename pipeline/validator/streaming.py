@@ -13,19 +13,21 @@
   Pass 1（数据集级上下文）
     - 全局帧数：按文件累计每个 episode 的实际行数（与内存模式一致，meta 只做兜底）
     - action 跳变阈值：只采样前 N 个 episode 的 action（streaming.action_sample_episodes）
-    - stats.json 时效性：采样前 N 个 episode 的 state 求均值
-    - 全局 index 连续性：只累计 (行数, 去重个数, min, max, NaN 数)
+    - global index 连续性：只累计 (行数, 去重个数, min, max, NaN 数)
     - 重复 episode 指纹：fp -> 首次出现的 episode，必须覆盖全量才能识别跨文件重复
 
   Pass 2（逐 episode 规则）
     - 直接复用内存模式的 `_validate_non_video`，保证规则与严重度完全一致
     - 跨 parquet 文件的 episode 先聚合全部分片再整体校验（Pass 1 顺便统计，
       零额外 IO）；单文件 episode 占绝大多数，保持「读一个校一个」的流式路径
-    - 同时累计 frames_by_episode 与 state/action 的 min/max/mean/NaN/Inf
+    - 同时累计 frames_by_episode、state 全量 sum/count（stats 时效性）与
+      state/action 的 min/max/mean/NaN/Inf
     - 最后统一跑视频探针（仍有界并发）
 
 与内存模式的差异只有一处：action 阈值来自采样而非全量。样本足够大时
 （默认 200 个 episode）median/MAD 已经稳定，报告里的 resolved_thresholds 会如实记录。
+stats.json 时效性不做采样：Pass 2 本来就逐行读 state，顺便累计 sum/count 即可得到
+全量精确均值，避免「前 N 集」与全量分布不同造成的假阳性/假阴性。
 """
 
 from __future__ import annotations
@@ -131,6 +133,18 @@ def validate_dataset_streaming(
     # frame_count_abnormal（hard-drop，误杀合法集），前分片检出的缺陷静默丢失
     spanning_buf: dict[int, list[pd.DataFrame]] = {}
 
+    # stats.json 时效性：Pass 2 本来就逐行读 state，顺便累计全量 sum/count。
+    # 不用采样，避免「前 N 集」与全量分布不同导致的假阳性/假阴性。
+    stale_enabled = (
+        bool(cfg_get(config, "stale_stats.enabled", True))
+        and bool(dataset.stats)
+        and STATE_KEY in columns
+        and not getattr(dataset, "truncated_to", None)
+    )
+    state_sum: dict[int, np.ndarray] = {}
+    state_cnt: dict[int, np.ndarray] = {}
+    state_width_eps: dict[int, int] = {}
+
     pass2_columns = [c for c in PASS2_COLUMNS if c in columns]
     for chunk in iter_frame_chunks(dataset, columns=pass2_columns, episodes=stream_eps,
                                    corrupted=corrupted):
@@ -145,6 +159,22 @@ def validate_dataset_streaming(
             if "frame_index" in ep_df.columns:
                 ep_df = ep_df.sort_values("frame_index", kind="stable")
             frames_by_episode[ep_index] = frames_by_episode.get(ep_index, 0) + int(len(ep_df))
+
+            if stale_enabled:
+                arr = _as_float_matrix(ep_df[STATE_KEY])
+                if arr is not None and arr.size:
+                    # 与内存模式保持同一口径：整行任一维非有限就丢弃该帧，
+                    # 再做逐维累计；否则两条路径可能给出相反的 stats_stale 结论。
+                    arr = arr[np.isfinite(arr).all(axis=1)]
+                    if arr.size:
+                        width = int(arr.shape[1])
+                        if width not in state_sum:
+                            state_sum[width] = np.zeros(width, dtype=np.float64)
+                            state_cnt[width] = np.zeros(width, dtype=np.int64)
+                            state_width_eps[width] = 0
+                        state_sum[width] += arr.sum(axis=0)
+                        state_cnt[width] += int(arr.shape[0])
+                        state_width_eps[width] += 1
 
             if ep_index in spanning:
                 spanning_buf.setdefault(ep_index, []).append(ep_df)
@@ -213,6 +243,29 @@ def validate_dataset_streaming(
         results = dict(sorted(results.items()))
         LOG.error("%d 个 episode 因数据损坏/缺失无法质检: %s", len(missing_eps), missing_eps)
 
+    # stats 时效性：用 Pass 2 累计的全量 sum/count 计算精确均值
+    stale_wanted = (
+        bool(cfg_get(config, "stale_stats.enabled", True))
+        and bool(dataset.stats)
+        and STATE_KEY in columns
+    )
+    if stale_wanted and getattr(dataset, "truncated_to", None):
+        skipped["stats_stale"] = (
+            f"只扫描了前 {dataset.truncated_to} 个 episode，子集均值与全量 stats.json 不可比，"
+            "需全量运行才能判定 stats 是否过期"
+        )
+    elif stale_enabled and state_width_eps:
+        # 每集 state 宽度可能不一致：按出现次数最多的维度算均值，与内存模式
+        # `_align_dims` 的多数维度语义一致，避免个别宽 episode 抬高维度。
+        width = max(state_width_eps, key=state_width_eps.get)
+        actual_mean = np.divide(
+            state_sum[width], state_cnt[width],
+            out=np.zeros(width, dtype=np.float64), where=state_cnt[width] > 0,
+        )
+        issue = _stats_staleness_issue(dataset.stats, actual_mean, config)
+        if issue:
+            ctx.issues.append(issue)
+
     _run_video_checks(pending_video, dataset, cameras, precise, config)
     if reused:
         LOG.info("增量质检：复用 %d 个 episode 的历史结论，重检 %d 个", reused, len(results) - reused)
@@ -262,13 +315,9 @@ def _build_context(
     file_count: dict[int, int] = {}
     sample_limit = max(1, int(cfg_get(config, "streaming.action_sample_episodes", 200)))
     action_sample = set(dataset.episode_indices[:sample_limit])
-
-    stale_limit = (
-        int(cfg_get(config, "stale_stats.sample_episodes", 200))
-        if cfg_get(config, "stale_stats.enabled", True) and dataset.stats and STATE_KEY in columns
-        else 0
-    )
-    state_sample = set(dataset.episode_indices[:stale_limit]) if stale_limit else set()
+    # state 阈值与 action 阈值共用同一批采样 episode；stats 时效性不再采样，
+    # 改在 Pass 2 用全量 sum/count 精确计算。
+    state_sample = set(action_sample)
 
     dup_enabled = bool(cfg_get(config, "duplicate_episode.enabled", True)) and ACTION_KEY in columns
     decimals = int(cfg_get(config, "duplicate_episode.quantize_decimals", 3))
@@ -357,7 +406,7 @@ def _build_context(
     if not state_thresholds:
         skipped["state_jump"] = "无可用 state 数据推导阈值"
 
-    # stats.json 时效性（采样）
+    # stats.json 时效性改在 Pass 2 用全量 sum/count 计算（这里只收集数据集级问题）
     issues: list[DatasetIssue] = []
     if not dataset.episodes.empty and "episode_index" in dataset.episodes.columns:
         meta_values = pd.to_numeric(dataset.episodes["episode_index"], errors="coerce").dropna()
@@ -367,28 +416,6 @@ def _build_context(
         )
         if align_issue:
             issues.append(align_issue)
-    stale_issue = None
-    # 采样来的均值只能和「同口径」的 stats.json 比。若采样没覆盖全部 episode
-    # （数据集 episode 数超过采样上限，或采样集与数据侧编号不匹配），偏差反映的是
-    # 子集分布差异，不是 stats 过期——报成数据问题会让整批数据被误判为不可用。
-    sampled_eps = set(state_parts) & state_sample
-    covered = bool(counts) and sampled_eps == set(counts)
-    if state_sample and not covered:
-        skipped["stats_stale"] = (
-            f"仅覆盖 {len(sampled_eps)}/{len(counts)} 个 episode 的 state，"
-            "子集均值与全量 stats.json 不可比，需全量统计才能判定"
-        )
-        if getattr(dataset, "truncated_to", None):
-            skipped["stats_stale"] = (
-                f"只扫描了前 {dataset.truncated_to} 个 episode，子集均值与全量 stats.json 不可比，"
-                "需全量运行才能判定 stats 是否过期"
-            )
-    elif state_sample:
-        state_arrays = [_stack(state_parts[ep]) for ep in sorted(state_parts)]
-        actual_mean = _finite_mean(state_arrays)
-        stale_issue = _stats_staleness_issue(dataset.stats, actual_mean, config)
-    if stale_issue:
-        issues.append(stale_issue)
 
     if "index" in columns and str(getattr(dataset, "codebase_version", "") or "").startswith("v2"):
         # v2.x 每集一个 parquet，index 是 episode 内帧号（每集从 0 起），
@@ -460,19 +487,6 @@ def _streamed_episodes(dataset: LeRobotDatasetView) -> list[int] | None:
     if dataset.truncated_to is None:
         return None
     return sorted(dataset.episode_indices)
-
-
-def _finite_mean(arrays: list[np.ndarray]) -> np.ndarray | None:
-    if not arrays:
-        return None
-    # 各 episode 的 state 宽度可能不一致（混合机器人配置、合并数据集等），
-    # 按多数维度求均值；维度不一致由 stats 时效性规则与 episode 级规则分别报告。
-    arrays, _ = _align_dims(arrays, "episode state")
-    stacked = np.vstack(arrays)
-    finite = stacked[np.isfinite(stacked).all(axis=1)]
-    if finite.size == 0:
-        return None
-    return finite.mean(axis=0)
 
 
 # 字段统计

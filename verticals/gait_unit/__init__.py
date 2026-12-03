@@ -17,9 +17,10 @@ from verticals.gait_unit.ir import (
     GaitClip,
     bone_lengths,
     quat_angle,
+    quat_conj,
     validate_clip,
 )
 
 __all__ = [
-    "GaitClip", "validate_clip", "bone_lengths", "quat_angle",
+    "GaitClip", "validate_clip", "bone_lengths", "quat_angle", "quat_conj",
 ]
