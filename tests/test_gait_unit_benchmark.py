@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from verticals.gait_unit.benchmark import (
     _match,
     _normalize,
+    baseline_by_category,
     benchmark_on_clip,
     inject_random,
+    summarize_baseline,
 )
 from verticals.gait_unit.defects import make_clean_clip
+from verticals.gait_unit.motion import MotionClip
 from verticals.gait_unit.qc_rules.skeleton_rules import (
     rule_bone_length_drift,
     rule_joint_rotation_limit,
@@ -96,3 +101,39 @@ def test_benchmark_on_clip_rules_catch_all_types():
     assert all(all(v) for v in per_type.values()), \
         f"存在漏检: { {k: sum(v) for k, v in per_type.items()} }"
     assert n_fp == 0, f"基线解释后仍有 {n_fp} 个误报 findings"
+
+
+def _spike_clip(t: int = 100) -> MotionClip:
+    """常值 + 单帧飞点：mad_jump 恰好命中 1 帧、1 个 run。"""
+    x = np.zeros(t)
+    x[t // 2] = 1.0
+    return MotionClip(fps=120.0, channel_names=("j",),
+                      channels=x[:, None], source={"source": "synthetic"})
+
+
+def test_summarize_baseline_gates_thin_categories():
+    records = [
+        {"category": "walk", "frames": 100, "channels": 10, "flagged": 5, "runs": 5},
+        {"category": "walk", "frames": 100, "channels": 10, "flagged": 5, "runs": 5},
+        {"category": "aiming", "frames": 100, "channels": 10, "flagged": 1, "runs": 1},
+    ]
+    out = summarize_baseline(records, min_clips=2, k=6.0)
+    assert "walk" in out["categories"], "2 段达到 min_clips，应进入可用基线"
+    assert "aiming" in out["insufficient"], "1 段不足 min_clips，只作观察"
+    walk = out["categories"]["walk"]
+    # 10 个命中 / (200×10) cells × 1000
+    assert walk["rate_per_1k_cells"] == 5.0
+    assert walk["ci95_pct"] == round(196.0 / math.sqrt(10), 1)
+    assert out["aggregate"]["n_clips"] == 3
+    assert set(out["insufficient"]) == {"aiming"}
+
+
+def test_baseline_by_category_counts_runs_not_frames():
+    out = baseline_by_category([("solo", _spike_clip())], k=6.0, min_clips=1)
+    row = out["categories"]["solo"]
+    assert row["flagged"] == 1, "单帧飞点只命中 1 帧"
+    assert row["runs"] == 1, "置信区间按独立 run 计数"
+    # 1 命中 / (100×1) cells × 1000
+    assert row["rate_per_1k_cells"] == 10.0
+    assert row["ci95_pct"] == 196.0, "单 run 的相对 CI 退化为 196%"
+

@@ -1,0 +1,163 @@
+{
+  "k": 6.0,
+  "min_clips": 10,
+  "note": "rate=命中帧×通道/(T×C)×1000；ci95_pct=196/√runs 的 run 级泊松近似；n_clips 不足的类别只作观察，不作基线",
+  "aggregate": {
+    "n_clips": 77,
+    "frames": 978767,
+    "cells": 93961632,
+    "flagged": 216925,
+    "runs": 61235,
+    "rate_per_1k_cells": 2.309,
+    "ci95_pct": 0.8
+  },
+  "categories": {
+    "obstacles": {
+      "n_clips": 17,
+      "frames": 226033,
+      "cells": 21699168,
+      "flagged": 43974,
+      "runs": 12638,
+      "rate_per_1k_cells": 2.027,
+      "ci95_pct": 1.7
+    },
+    "walk": {
+      "n_clips": 12,
+      "frames": 173720,
+      "cells": 16677120,
+      "flagged": 24896,
+      "runs": 7364,
+      "rate_per_1k_cells": 1.493,
+      "ci95_pct": 2.3
+    }
+  },
+  "insufficient": {
+    "aiming": {
+      "n_clips": 5,
+      "frames": 83763,
+      "cells": 8041248,
+      "flagged": 5625,
+      "runs": 1851,
+      "rate_per_1k_cells": 0.7,
+      "ci95_pct": 4.6
+    },
+    "dance": {
+      "n_clips": 8,
+      "frames": 91372,
+      "cells": 8771712,
+      "flagged": 38358,
+      "runs": 11929,
+      "rate_per_1k_cells": 4.373,
+      "ci95_pct": 1.8
+    },
+    "fallAndGetUp": {
+      "n_clips": 6,
+      "frames": 56080,
+      "cells": 5383680,
+      "flagged": 14764,
+      "runs": 4015,
+      "rate_per_1k_cells": 2.742,
+      "ci95_pct": 3.1
+    },
+    "fight": {
+      "n_clips": 3,
+      "frames": 44079,
+      "cells": 4231584,
+      "flagged": 5605,
+      "runs": 1861,
+      "rate_per_1k_cells": 1.325,
+      "ci95_pct": 4.5
+    },
+    "fightAndSports": {
+      "n_clips": 2,
+      "frames": 29418,
+      "cells": 2824128,
+      "flagged": 7709,
+      "runs": 2193,
+      "rate_per_1k_cells": 2.73,
+      "ci95_pct": 4.2
+    },
+    "ground": {
+      "n_clips": 5,
+      "frames": 50647,
+      "cells": 4862112,
+      "flagged": 15162,
+      "runs": 3026,
+      "rate_per_1k_cells": 3.118,
+      "ci95_pct": 3.6
+    },
+    "jumps": {
+      "n_clips": 3,
+      "frames": 29505,
+      "cells": 2832480,
+      "flagged": 7786,
+      "runs": 2271,
+      "rate_per_1k_cells": 2.749,
+      "ci95_pct": 4.1
+    },
+    "multipleActions": {
+      "n_clips": 4,
+      "frames": 36692,
+      "cells": 3522432,
+      "flagged": 7697,
+      "runs": 2000,
+      "rate_per_1k_cells": 2.185,
+      "ci95_pct": 4.4
+    },
+    "push": {
+      "n_clips": 1,
+      "frames": 6131,
+      "cells": 588576,
+      "flagged": 386,
+      "runs": 119,
+      "rate_per_1k_cells": 0.656,
+      "ci95_pct": 18.0
+    },
+    "pushAndFall": {
+      "n_clips": 2,
+      "frames": 19834,
+      "cells": 1904064,
+      "flagged": 5067,
+      "runs": 1515,
+      "rate_per_1k_cells": 2.661,
+      "ci95_pct": 5.0
+    },
+    "pushAndStumble": {
+      "n_clips": 3,
+      "frames": 40803,
+      "cells": 3917088,
+      "flagged": 9139,
+      "runs": 2502,
+      "rate_per_1k_cells": 2.333,
+      "ci95_pct": 3.9
+    },
+    "run": {
+      "n_clips": 4,
+      "frames": 57916,
+      "cells": 5559936,
+      "flagged": 19716,
+      "runs": 4890,
+      "rate_per_1k_cells": 3.546,
+      "ci95_pct": 2.8
+    },
+    "sprint": {
+      "n_clips": 2,
+      "frames": 32774,
+      "cells": 3146304,
+      "flagged": 11041,
+      "runs": 3061,
+      "rate_per_1k_cells": 3.509,
+      "ci95_pct": 3.5
+    }
+  },
+  "_provenance": {
+    "source": "data\\external\\lafan1_resolved\\extracted\\bvh",
+    "kind": "bvh",
+    "n_files": 77,
+    "n_errors": 0,
+    "channel_domain": "joint_angle",
+    "k": 6.0,
+    "skip_patterns": [],
+    "note": "run 级 CI；n_clips < min_clips 的类别不作为基线"
+  }
+}

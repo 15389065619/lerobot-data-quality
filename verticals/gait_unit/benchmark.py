@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -60,7 +61,8 @@ from verticals.gait_unit.qc_rules.skeleton_rules import (
     rule_timestamp_gaps,
 )
 
-__all__ = ["inject_random", "run_benchmark", "calibrate_bvh_categories"]
+__all__ = ["inject_random", "run_benchmark", "calibrate_bvh_categories",
+           "summarize_baseline", "baseline_by_category"]
 
 LOG = logging.getLogger(__name__)
 
@@ -392,3 +394,79 @@ def calibrate_bvh_categories(source_dir: str | Path, out_path: str | Path,
                               encoding="utf-8")
     LOG.info("校准完成: %s（%d 文件）", out_path, parsed)
     return out
+
+
+def summarize_baseline(records, *, min_clips: int = 10,
+                       k: float | None = None) -> dict:
+    """把逐片段统计聚合成带置信区间的基线表。
+
+    records: 可迭代 dict，字段 category / frames / channels / flagged / runs
+    （flagged=命中帧×通道数，runs=独立命中段数）。
+
+    为什么用 runs 而不是 flagged 帧数估置信区间：命中高度自相关（一段动作
+    连续 3~14 帧全命中），按帧算会把标准误虚报一个数量级。run 之间才近似
+    独立事件，故 CI 用 1.96/√runs 的泊松近似（相对百分比）。
+
+    min_clips：每类最少片段数；不足的类别进 insufficient，不给"可用基线"
+    结论——1~4 段算出来的类别误报率只是在描述这几段，不是该类别的性质。
+    """
+    per: dict[str, dict] = {}
+    for r in records:
+        s = per.setdefault(r["category"], {
+            "n_clips": 0, "frames": 0, "cells": 0, "flagged": 0, "runs": 0})
+        s["n_clips"] += 1
+        s["frames"] += int(r["frames"])
+        s["cells"] += int(r["frames"]) * int(r["channels"])
+        s["flagged"] += int(r["flagged"])
+        s["runs"] += int(r["runs"])
+
+    def _row(s: dict) -> dict:
+        rate = s["flagged"] / (s["cells"] / 1000.0) if s["cells"] else 0.0
+        return {
+            "n_clips": s["n_clips"],
+            "frames": s["frames"],
+            "cells": s["cells"],
+            "flagged": s["flagged"],
+            "runs": s["runs"],
+            "rate_per_1k_cells": round(rate, 3),
+            "ci95_pct": (round(196.0 / math.sqrt(s["runs"]), 1)
+                         if s["runs"] else None),
+        }
+
+    ok, thin = {}, {}
+    for cat, s in sorted(per.items()):
+        (ok if s["n_clips"] >= min_clips else thin)[cat] = _row(s)
+
+    total = {key: sum(s[key] for s in per.values())
+             for key in ("n_clips", "frames", "cells", "flagged", "runs")}
+    return {
+        "k": k,
+        "min_clips": min_clips,
+        "note": ("rate=命中帧×通道/(T×C)×1000；ci95_pct=196/√runs 的 run 级"
+                 "泊松近似；n_clips 不足的类别只作观察，不作基线"),
+        "aggregate": _row(total),
+        "categories": ok,
+        "insufficient": thin,
+    }
+
+
+def baseline_by_category(samples, *, k: float = 6.0, min_clips: int = 10,
+                         skip_channel_patterns: list[str] | None = None) -> dict:
+    """对 (category, MotionClip) 流逐片段跑 mad_jump 并聚合基线。
+
+    仅聚合统计量，不保留文件内容；BVH/CSV 的加载由调用方负责，便于
+    工具层并行解析而不在进程间搬运大数组。
+    """
+    records = []
+    for category, clip in samples:
+        findings = rule_mad_jump(clip, k=k,
+                                 skip_channel_patterns=skip_channel_patterns)
+        records.append({
+            "category": category,
+            "frames": clip.n_frames,
+            "channels": clip.n_channels,
+            "flagged": sum(f["n_flagged"] for f in findings),
+            "runs": sum(len(f["runs"]) for f in findings),
+        })
+    return summarize_baseline(records, min_clips=min_clips, k=k)
+

@@ -1,0 +1,226 @@
+{
+  "k": 6.0,
+  "min_clips": 10,
+  "note": "rate=命中帧×通道/(T×C)×1000；ci95_pct=196/√runs 的 run 级泊松近似；n_clips 不足的类别只作观察，不作基线",
+  "aggregate": {
+    "n_clips": 521,
+    "frames": 2050355,
+    "cells": 73812780,
+    "flagged": 5993,
+    "runs": 1655,
+    "rate_per_1k_cells": 0.081,
+    "ci95_pct": 4.8
+  },
+  "categories": {
+    "1.1.Basic_Movement_Category": {
+      "n_clips": 22,
+      "frames": 73140,
+      "cells": 2633040,
+      "flagged": 772,
+      "runs": 202,
+      "rate_per_1k_cells": 0.293,
+      "ci95_pct": 13.8
+    },
+    "1.10.Emotional_Expressions_and_Social_Behaviors": {
+      "n_clips": 46,
+      "frames": 185738,
+      "cells": 6686568,
+      "flagged": 479,
+      "runs": 97,
+      "rate_per_1k_cells": 0.072,
+      "ci95_pct": 19.9
+    },
+    "1.11.Special_Population_Actions": {
+      "n_clips": 39,
+      "frames": 263429,
+      "cells": 9483444,
+      "flagged": 297,
+      "runs": 89,
+      "rate_per_1k_cells": 0.031,
+      "ci95_pct": 20.8
+    },
+    "1.12.Action_Sequences_and_Comp": {
+      "n_clips": 63,
+      "frames": 478724,
+      "cells": 17234064,
+      "flagged": 843,
+      "runs": 220,
+      "rate_per_1k_cells": 0.049,
+      "ci95_pct": 13.2
+    },
+    "1.13.Object_Handling_and_Operation": {
+      "n_clips": 23,
+      "frames": 77413,
+      "cells": 2786868,
+      "flagged": 127,
+      "runs": 49,
+      "rate_per_1k_cells": 0.046,
+      "ci95_pct": 28.0
+    },
+    "1.14.Dance_and_Performance": {
+      "n_clips": 69,
+      "frames": 66414,
+      "cells": 2390904,
+      "flagged": 226,
+      "runs": 49,
+      "rate_per_1k_cells": 0.095,
+      "ci95_pct": 28.0
+    },
+    "1.4.Constrained_Gait_Category": {
+      "n_clips": 12,
+      "frames": 36347,
+      "cells": 1308492,
+      "flagged": 271,
+      "runs": 78,
+      "rate_per_1k_cells": 0.207,
+      "ci95_pct": 22.2
+    },
+    "1.7.Daily_Life_Behaviors": {
+      "n_clips": 55,
+      "frames": 212321,
+      "cells": 7643556,
+      "flagged": 310,
+      "runs": 125,
+      "rate_per_1k_cells": 0.041,
+      "ci95_pct": 17.5
+    },
+    "1.8.Social_and_Interpersonal_Interaction": {
+      "n_clips": 25,
+      "frames": 66540,
+      "cells": 2395440,
+      "flagged": 210,
+      "runs": 77,
+      "rate_per_1k_cells": 0.088,
+      "ci95_pct": 22.3
+    },
+    "1.9.Special_Occupation_Actions": {
+      "n_clips": 46,
+      "frames": 334153,
+      "cells": 12029508,
+      "flagged": 489,
+      "runs": 128,
+      "rate_per_1k_cells": 0.041,
+      "ci95_pct": 17.3
+    },
+    "2.1.Basic_Environment_Interaction": {
+      "n_clips": 14,
+      "frames": 28614,
+      "cells": 1030104,
+      "flagged": 52,
+      "runs": 14,
+      "rate_per_1k_cells": 0.05,
+      "ci95_pct": 52.4
+    },
+    "2.3.Extreme_Env_Interaction": {
+      "n_clips": 20,
+      "frames": 29163,
+      "cells": 1049868,
+      "flagged": 267,
+      "runs": 64,
+      "rate_per_1k_cells": 0.254,
+      "ci95_pct": 24.5
+    },
+    "2.4.Competitive_Interaction": {
+      "n_clips": 12,
+      "frames": 26186,
+      "cells": 942696,
+      "flagged": 389,
+      "runs": 78,
+      "rate_per_1k_cells": 0.413,
+      "ci95_pct": 22.2
+    },
+    "3.2.Environment_Operation": {
+      "n_clips": 15,
+      "frames": 33653,
+      "cells": 1211508,
+      "flagged": 19,
+      "runs": 5,
+      "rate_per_1k_cells": 0.016,
+      "ci95_pct": 87.7
+    },
+    "3.3.Ball_Game_Interaction": {
+      "n_clips": 29,
+      "frames": 50030,
+      "cells": 1801080,
+      "flagged": 687,
+      "runs": 167,
+      "rate_per_1k_cells": 0.381,
+      "ci95_pct": 15.2
+    }
+  },
+  "insufficient": {
+    "1.2.State_Transition_Category": {
+      "n_clips": 3,
+      "frames": 7205,
+      "cells": 259380,
+      "flagged": 50,
+      "runs": 14,
+      "rate_per_1k_cells": 0.193,
+      "ci95_pct": 52.4
+    },
+    "1.3.Basic_Gait_Category": {
+      "n_clips": 8,
+      "frames": 12522,
+      "cells": 450792,
+      "flagged": 73,
+      "runs": 26,
+      "rate_per_1k_cells": 0.162,
+      "ci95_pct": 38.4
+    },
+    "1.5.Balance_Control_Type": {
+      "n_clips": 7,
+      "frames": 27403,
+      "cells": 986508,
+      "flagged": 150,
+      "runs": 98,
+      "rate_per_1k_cells": 0.152,
+      "ci95_pct": 19.8
+    },
+    "1.6.Crawling_Category": {
+      "n_clips": 4,
+      "frames": 16223,
+      "cells": 584028,
+      "flagged": 148,
+      "runs": 42,
+      "rate_per_1k_cells": 0.253,
+      "ci95_pct": 30.2
+    },
+    "2.2.Complex_Terrain_Interaction": {
+      "n_clips": 4,
+      "frames": 10407,
+      "cells": 374652,
+      "flagged": 97,
+      "runs": 26,
+      "rate_per_1k_cells": 0.259,
+      "ci95_pct": 38.4
+    },
+    "3.1.Object_Carrying": {
+      "n_clips": 4,
+      "frames": 13781,
+      "cells": 496116,
+      "flagged": 28,
+      "runs": 5,
+      "rate_per_1k_cells": 0.056,
+      "ci95_pct": 87.7
+    },
+    "4. Martial_Arts": {
+      "n_clips": 1,
+      "frames": 949,
+      "cells": 34164,
+      "flagged": 9,
+      "runs": 2,
+      "rate_per_1k_cells": 0.263,
+      "ci95_pct": 138.6
+    }
+  },
+  "_provenance": {
+    "source": "data\\chingmu_motiondecode\\samples",
+    "kind": "motiondecode",
+    "n_files": 521,
+    "n_errors": 0,
+    "channel_domain": "raw_motiondecode",
+    "k": 6.0,
+    "skip_patterns": [],
+    "note": "run 级 CI；n_clips < min_clips 的类别不作为基线"
+  }
+}
