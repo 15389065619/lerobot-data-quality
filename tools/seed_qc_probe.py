@@ -111,7 +111,7 @@ def analyze(path: Path, g1_limits: dict[str, tuple[float, float]],
             "n_low_mad_channels": len(suspicious),
             "top_channels": [
                 {"channel": f["channel"], "n": f["n_flagged"],
-                 "max_z": f["max_z"], "mad": f["mad"], "mad_over_span": round(ratio.get(f["channel"], 0), 4)}
+                 "max_z": f["max_z"], "mad": f["mad_p50"], "mad_over_span": round(ratio.get(f["channel"], 0), 4)}
                 for f in sorted(findings, key=lambda f: -f["n_flagged"])[:3]
             ],
         })
@@ -166,7 +166,7 @@ def print_report(results: list[dict]) -> None:
                 continue
             for t in row["top_channels"]:
                 print(f"      k=6 榜首 {t['channel']}: n={t['n']} max_z={t['max_z']} "
-                      f"MAD={t['mad']:.4g} MAD/span={t['mad_over_span']}")
+                      f"局部MAD_p50={t['mad']:.4g} 全局MAD/span={t['mad_over_span']}")
         jl = r["joint_limit"]
         print("  [joint_limit]")
         print(f"    rule(2·acos |w|) 超 170°: {jl['raw_frames_total']} 帧×关节 {jl['raw_findings'][:3]}")
@@ -187,8 +187,8 @@ def print_conclusion(results: list[dict]) -> None:
         low = m6["n_low_mad_channels"]
         print(f"\n· {Path(r['file']).name}")
         if low:
-            print(f"  mad_jump：{low} 个命中通道 MAD/值域 < 5%，近常值/双峰，"
-                  "属阈值分母问题而非数据瑕疵")
+            print(f"  mad_jump：{low} 个命中通道全局 MAD/值域 < 5%（双峰/近常值背景）；"
+                  "当前规则已改为局部窗口，命中段需看是否与真实突跳对齐")
         else:
             print("  mad_jump：命中通道 MAD/值域正常，需抽样人工复核")
         jl = r["joint_limit"]

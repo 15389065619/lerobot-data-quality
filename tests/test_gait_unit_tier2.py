@@ -3,8 +3,8 @@
   1. 限位表加载：29/29 dof 全覆盖、通道映射契约、坏表拒绝
   2. 真实跳高样本 × 真实限位 → 0 越界（重定向质量的正面信号）
   3. 档位解析：High_Dynamic 路径 → high_dynamic 档
-  4. 分档效果：跳高样本 default 档的 root_pos/knee findings 在
-     high_dynamic 档消失（校准自 n=1，扩样本后须重新校准）
+  4. 分档效果：跳高样本 default 档的快速屈膝 findings 在 high_dynamic 档消失；
+     局部 MAD 升级后平滑的 root_pos 不再进默认档（本档对 root 的 skip 保留为兜底）
 """
 
 from __future__ import annotations
@@ -91,7 +91,12 @@ def test_high_dynamic_profile_suppresses_action_dominated_findings():
 
     default_fs = rule_mad_jump(clip, k=6.0)
     default_ch = {f["channel"] for f in default_fs}
-    assert "root_pos_z(m)" in default_ch, "default 档（k=6）应报 root_pos_z——这正是要分档的原因"
+    # 局部 MAD 升级（2026-12-03）：平滑的跳高根位移落在局部上下文内，不再
+    # 被判为跳变——这正是升级要消除的"动作支配"误报。
+    assert not any(c.startswith("root_pos") for c in default_ch), \
+        "局部口径下，平滑的根位移不应进默认档"
+    # 校准事实：快速屈膝在 k=6 仍会被报（动作本身快），k=10 后消失
+    assert "dof_left_knee_joint(rad)" in default_ch
 
     params = profile_params(resolve_profile(REAL_SAMPLE))
     hd_fs = rule_mad_jump(clip, k=params["mad_jump_k"],

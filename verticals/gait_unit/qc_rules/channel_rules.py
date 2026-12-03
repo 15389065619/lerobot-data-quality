@@ -8,7 +8,7 @@
 """Tier 1 通道级 QC 规则：只依赖 MotionClip（通道名 + T×D 数值），零骨骼知识。
 
 规则清单（每条返回 findings 列表，dict 留痕，无副作用）：
-  rule_mad_jump          每通道稳健 Z 跳变（median/MAD 范式，与 pipeline/ 一致、代码独立）
+  rule_mad_jump          每通道局部稳健 Z 跳变（滑动窗口 median/MAD，代码独立）
   rule_nan_runs          NaN 缺测段（连续长度分档留痕）
   rule_constant_channel  常值/死通道（方差为零，跳变规则对它天然失明，单列）
   rule_range_check       通道值域检查（limits 缺省 None=跳过；Tier 2 接 G1 URDF 限位表）
@@ -22,8 +22,10 @@
 from __future__ import annotations
 
 import fnmatch
+import warnings
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from verticals.gait_unit.motion import MotionClip
 
@@ -43,50 +45,90 @@ def _runs(flags: np.ndarray) -> list[tuple[int, int]]:
     return [(int(s), int(e)) for s, e in zip(starts, ends)]
 
 
+def _local_median_mad(x: np.ndarray, window: int) -> tuple[np.ndarray, np.ndarray]:
+    """逐帧滑动窗口的中位数与 MAD（向量化，sliding_window_view 零拷贝取窗）。
+
+    边界用 reflect 填充：不复制边缘帧，避免首帧飞点被镜像放大后污染中位数。
+    无 NaN 时走 np.median（快）；有 NaN 才退到 nanmedian，并忽略"整窗全 NaN"
+    的告警（该帧 z 保持 NaN，不参与判跳）。
+    """
+    pad = window // 2
+    xp = np.pad(x, pad, mode="reflect") if x.size > 1 else x
+    win = sliding_window_view(xp, window)
+    med_fn = np.nanmedian if np.isnan(x).any() else np.median
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        med = med_fn(win, axis=1)
+        mad = med_fn(np.abs(win - med[:, None]), axis=1)
+    return med, mad
+
+
 def rule_mad_jump(clip: MotionClip, k: float = 6.0,
                   skip_channel_patterns: list[str] | None = None,
-                  mad_floor_rel: float = 1e-3) -> list[dict]:
-    """每通道稳健 Z 跳变：|x−median|/MAD 超过 k 倍判跳变（NaN 不参与统计）。
+                  window_size: int = 31,
+                  mad_floor_rel: float = 1e-2,
+                  mad_floor_abs: float = 1e-6) -> list[dict]:
+    """每通道局部稳健 Z 跳变：|x−局部median| / 局部MAD > k 判跳变。
 
-    skip_channel_patterns：fnmatch 模式，匹配的通道整条跳过（不动统计）。
-    用于动作类别分档——高动态类里 root_pos_* 的"跳变"被动作本身支配
-    （校准：Standing_High_Jump k=6 时 root_pos_z 独占 1055/4740 帧），
-    详见 profiles.py。
+    为什么用局部而非全局（2026-12-03 BONES-SEED 复盘后的升级）：
+    全局 median/MAD 假设通道只有一个主分布。手指"0° 保持 → 90° 保持"这种
+    双峰通道的全局 MAD 由两簇间距主导，保持段的静止帧会被判成离群
+    （LAFAN1 实测 45,786 帧×关节误报）。局部窗口只和"当前上下文"比较：
+    换姿态过程落在窗口内，局部 MAD 随之变大，不会误报；而单帧飞点的
+    局部偏差远大于邻域抖动，仍会被抓住。
 
-    mad_floor_rel：MAD 相对值域的可信下限（默认 1e-3）。MAD/span 低于该值的
-    通道（长期停在某角度的手指、双峰分布）被认为 **MAD 不是可信尺度**，
-    整条跳过，留给 rule_constant_channel / 后续模态感知规则。
+    为什么不用一阶差分（方案二）：跳高样本实测差分口径在 23 个通道报
+    944 帧（踝关节角速度），快速但连续的屈膝/摆臂被当成"突变"——
+    速度阈值无法区分"动作快"和"数据坏"。局部窗口保留了"相对姿态上下文
+    是否离谱"的语义，精度更高。
 
-    为什么是「跳过」而不是「把 MAD 夹到下限」：夹下限在数学上无法抑制误报——
-    max|x−median| ≥ span/2，所以夹到 1e-3·span 后 z_max ≥ 337 ≫ k，
-    任何非常值通道都会在极值帧报警。LAFAN1 实测指尖 MAD/span≈4e-5、
-    max_z≈22552，夹下限只是把 2 万降到几百，报警帧数不变。跳过才是
-    「分母不可信就不做统计推断」的正确姿态。
+    window_size：滑动窗口总帧数（默认 31，约 ±15 帧）。奇数更利于中位数；
+    偶数会 +1 修正。复杂度 O(T·W)，纯 NumPy 向量化；逐通道处理使峰值内存
+    只占一个通道的 (T×W) 矩阵，不随通道数增长。
+
+    skip_channel_patterns：fnmatch 模式，匹配的通道整条跳过（不做统计）。
+    用于动作类别分档，详见 profiles.py；局部口径下 root 位移通常已不再误报，
+    该参数保留为动作档位的兜底。
+
+    mad_floor_rel / mad_floor_abs：局部 MAD 的安全下限 =
+    max(mad_floor_abs, mad_floor_rel·通道值域)。下限解决两类退化：
+      1) 完美常值窗口的 MAD=0（常值段里的单帧飞点仍需可检）；
+      2) 量化台阶（如 0.01 rad）让 MAD 掉到 0 附近，普通动作被放大成 z=1e2+。
+    下限是"夹值"而非"跳过"：局部偏差天然小于全量值域的一半，不会像全局
+    口径那样因夹值导致任何通道都在极值帧报警。
+
+    MAD=0 的常值通道由 rule_constant_channel 单独留痕；NaN 不参与统计。
     """
     patterns = skip_channel_patterns or []
+    w = int(window_size)
+    if w < 3 or clip.n_frames < 2:
+        return []
+    if w % 2 == 0:
+        w += 1                                   # 奇窗口，中位数无偏
     findings = []
     for d, name in enumerate(clip.channel_names):
         if any(fnmatch.fnmatch(name, pat) for pat in patterns):
             continue
-        x = clip.channels[:, d]
+        x = clip.channels[:, d].astype(float, copy=False)
         valid = np.isfinite(x)
-        n_valid = int(valid.sum())
-        if n_valid == 0:
+        if not valid.any():
             continue
-        med = float(np.median(x[valid]))
-        mad = float(np.median(np.abs(x[valid] - med)))
-        span = float(np.ptp(x[valid]))          # max − min，作为通道尺度参考
-        if mad <= 0 or mad < mad_floor_rel * span:
-            continue
-        z = np.zeros(clip.n_frames)
-        # 稳健 Z 的标准定义：|x − median| / (1.4826·MAD)
-        z[valid] = np.abs(x[valid] - med) / (_MAD_SCALE * mad)
+        span = float(np.nanmax(x[valid]) - np.nanmin(x[valid]))
+        if span <= 0:
+            continue                             # 常值通道交给 constant 规则
+        med, mad = _local_median_mad(x, w)
+        floor = max(float(mad_floor_abs), float(mad_floor_rel) * span)
+        z = np.abs(x - med) / (_MAD_SCALE * np.maximum(mad, floor))
+        z[~np.isfinite(z)] = 0.0                 # NaN 帧不判跳变
         flags = z > k
         runs = _runs(flags)
         if runs:
             findings.append({
                 "rule": "mad_jump", "channel": name, "k": k,
-                "median": med, "mad": mad, "span": span,
+                "window_size": w,
+                "span": span,
+                "mad_floor": floor,
+                "mad_p50": round(float(np.nanmedian(mad)), 6),
                 "runs": runs, "n_flagged": int(flags.sum()),
                 "max_z": round(float(z.max()), 2),
             })

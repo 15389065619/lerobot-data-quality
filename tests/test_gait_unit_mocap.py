@@ -114,28 +114,43 @@ def test_rule_mad_jump_finds_injected_spike():
     f = by_ch["a"]
     assert (300, 301) in [tuple(r) for r in f["runs"]]
     assert f["max_z"] > 6.0
-    assert "dof_left_knee_joint(rad)" not in by_ch, "干净通道不应误报"
+    # b 是常值通道（归 constant 规则）；c 是干净通道（只埋了 NaN）。
+    # d 埋的是 6 帧越界平台，对局部窗口而言也是真实突跳，允许 mad_jump 同时
+    # 报出（越界本身由 range_check 负责定性），因此不作为"干净通道"断言。
+    assert "c" not in by_ch, "干净通道不应误报"
+    assert "b" not in by_ch, "常值通道不应由跳变规则报出"
 
 
-def test_rule_mad_jump_skips_mad_collapse_channels():
-    """MAD/值域 < 1e-3 的通道（长期静止后换姿态）不应被当成跳变。
+def test_rule_mad_jump_ignores_bimodal_pose_switch():
+    """双峰姿态（0° ↔ 90°，中间平滑过渡）是正常动作，不是跳变。
 
-    修复前：MAD≈1e-8 而值域≈1，z 冲到 1e7，200 帧全被标成跳变；
-    修复后：MAD 相对值域过小 = 尺度不可信，整条跳过（留给常值通道规则）。
+    全局 MAD 口径下，这类通道的 MAD 由两簇间距主导，保持段会被误报
+    （LAFAN1 实测 45,786 帧×关节）；局部窗口把过渡帧包含进来，局部 MAD
+    随动作变大，因此不再误报。
     """
-    T = 1000
-    rng = np.random.default_rng(3)
-    near_const = 1e-8 * rng.standard_normal(T)   # 长期停在 0 附近
-    near_const[800:] = 1.0                        # 少数帧换到另一姿态
-    clean = np.sin(np.arange(T) * 0.05)           # 正常动态通道作为对照
+    T = 180
+    x = np.concatenate([np.zeros(80), np.linspace(0, np.pi / 2, 10),
+                        np.full(90, np.pi / 2)])
+    clean = np.sin(np.arange(T) * 0.05)           # 对照：正常动态通道
     clip = MotionClip(fps=120.0,
                       channel_names=("finger", "leg"),
-                      channels=np.stack([near_const, clean], axis=1),
+                      channels=np.stack([x, clean], axis=1),
                       source={"source": "synthetic"})
     findings = rule_mad_jump(clip, k=6.0)
     names = {f["channel"] for f in findings}
-    assert "finger" not in names, "MAD 塌缩通道应跳过，而不是报 200 帧跳变"
+    assert "finger" not in names, "平滑换姿态不应被判为跳变"
     assert "leg" not in names, "干净动态通道不应误报"
+
+
+def test_rule_mad_jump_finds_single_frame_spike_in_constant_segment():
+    """常值段（局部 MAD=0）里的单帧飞点不能因安全下限而漏检。"""
+    x = np.full(200, 0.3)
+    x[100] = 2.0                                  # 真实飞点：0.3 → 2.0 → 0.3
+    clip = MotionClip(fps=120.0, channel_names=("joint",),
+                      channels=x[:, None], source={"source": "synthetic"})
+    findings = rule_mad_jump(clip, k=6.0)
+    assert len(findings) == 1
+    assert (100, 101) in [tuple(r) for r in findings[0]["runs"]]
 
 
 def test_rule_mad_jump_still_finds_real_spike_on_normal_channel():
