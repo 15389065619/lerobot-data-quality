@@ -20,7 +20,7 @@
      FrameTimestampError 崩溃模式（33ms 偏移）的直接回归；AV1 整文件材料化
      的源文件只查首帧（其 pts 为源轨原始值，按时间戳窗口读取）；
   ② 转码：B′/eval′ 统一 h264（复用 transcode_h264.transcode_dataset）；
-  ③ 内容层：每文件帧数 == meta 窗口和，**零容差**——v1 的 max(3, 0.5%) 容差
+  ③ 内容层：每文件帧数 == meta 窗口和，零容差——v1 的 max(3, 0.5%) 容差
      是漂移 bug 的绕行，修复后必须归零；
   ④ stats：与 v1 基准（so101_clean/meta/stats.json）字节一致——归一化契约跨跑
      不变（不重算：B′ 像素与 v1-B 的编码代次差异远小于 crf20 量化噪声）；

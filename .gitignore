@@ -23,6 +23,8 @@ coverage.xml
 # 工具与编辑器
 .workbuddy/
 .codeartsdoer/
+.arts/
+.security/
 .zcode/
 .screenshots/
 .vscode/
@@ -36,7 +38,11 @@ exports_smoke_*/
 .DS_Store
 Thumbs.db
 
-# 论文与配图：本地归档，不进入公开仓库（2026-11-26 从仓库移除）
+# 论文与配图：本地归档，不进入公开仓库（2026-11-26 从仓库移除；docs/ 下的副本 2026-12-06 移除）
 /论文.md
+/docs/论文.md
 /evaluation/paper_figures/
 /evaluation/generate_paper_figures.py
+
+# 本地个人材料：不进入公开仓库（2026-12-06 从仓库移除）
+/docs/面试通关秘籍.md

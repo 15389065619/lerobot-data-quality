@@ -7,7 +7,7 @@
 
 """A 组（so101_minrepair）专用构建器：块级最小修复。
 
-为什么不用 clean_dataset：bomb 的坏集 81-102 在数据里**物理存在两份分歧拷贝**
+为什么不用 clean_dataset：bomb 的坏集 81-102 在数据里物理存在两份分歧拷贝
 （第一份 file-004/005，第二份 file-006 且帧数不同，meta/episodes 172 行 = 150 id
 + 22 个第二拷贝行）。同一 episode_index 对应两块分离数据，v3 meta 的连续
 from/to 无法表达；clean_dataset 按 id 处理，会把两份拷贝的行混在一起。

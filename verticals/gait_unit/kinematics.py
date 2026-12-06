@@ -10,7 +10,7 @@
 
 URDF 约定（官方 g1_29dof.urdf）：
   - 根链接 = pelvis（无父关节的链接）；MotionDecode 的 root_pos/root_rot
-    即 pelvis 在世界系的位姿（四元数 wxyz，顺序是**假设**——列名顺序暗示，
+    即 pelvis 在世界系的位姿（四元数 wxyz，顺序是假设——列名顺序暗示，
     真实导出样本核对：站立帧 pelvis 应大致直立，w 分量占优）；
   - 关节原点 origin xyz 在父链接系内，姿态 rpy = 固定轴 RPY
     （R = Rz(yaw)·Ry(pitch)·Rx(roll)）；
@@ -21,7 +21,7 @@ URDF 约定（官方 g1_29dof.urdf）：
 诚实声明：
   - MotionDecode 的 29 dof 是 1-DOF 关节角（无逐关节四元数）——FK 后的
     GaitClip rotations=None，骨骼级旋转规则不适用，位置级规则适用；
-  - 骨长一致性规则对 FK 输出**恒为零差异**（刚体模型数学上保证），
+  - 骨长一致性规则对 FK 输出恒为零差异（刚体模型数学上保证），
     它只对测量型骨架（Pico）有意义——对 MotionDecode 数据不要自欺。
 """
 

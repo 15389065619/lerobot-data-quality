@@ -261,7 +261,7 @@ def run_benchmark(files: list[Path], trials_per_file: int = 5, seed: int = 0,
     只有 drift 的查全依赖 k（mad_jump 是它的检出规则），其余三类的 recall
     在各 k 下相同，仍按 k 重复记录以保持矩阵形状。
 
-    误报定义：未命中任何注入真值 **且** 无法被底片基线 findings 解释的
+    误报定义：未命中任何注入真值且无法被底片基线 findings 解释的
     finding（底片自身动态的标记不算误报——真实数据永远有基线 findings）。
     """
     rng = np.random.default_rng(seed)

@@ -22,7 +22,7 @@ main.py
  └─ [8] visualizer              -> plots/
 ```
 
-核心分层原则：**每一层只产出数据结构，不替下一层做决定。**
+核心分层原则：每一层只产出数据结构，不替下一层做决定。
 
 | 层 | 输入 | 输出 | 禁止做的事 |
 |---|---|---|---|
@@ -298,7 +298,7 @@ for path in dataset.data_files:              # ① 一次只打开一个 parquet
 
 `load_dataset()` 里调用 `audit_schema(...)`，结果写进 `view.schema_contract`。它**不读整表**，只用 meta 元数据 + 逐文件扫描出的两列极值（`idx_min / idx_max / idx_nunique`），所以几十 GB 也是秒级。
 
-存在理由（[schema.py](file:///g:/Lerobot/pipeline/schema.py#L1-L9) 顶部注释）：很多"数据集能跑起来"并不等于 Schema 合规。`index` 列退化成"每集从 0 开始"时，全量读取不报错、吞吐正常，只在按 episode 过滤或开 `delta_timestamps` 时**静默取错帧**。
+存在理由（[schema.py](../pipeline/schema.py#L1-L9) 顶部注释）：很多"数据集能跑起来"并不等于 Schema 合规。`index` 列退化成"每集从 0 开始"时，全量读取不报错、吞吐正常，只在按 episode 过滤或开 `delta_timestamps` 时**静默取错帧**。
 
 判据分三档：
 
@@ -335,13 +335,13 @@ data 编号非升序          -> ambiguous（顺序配对不可信）
 
 - **三道前置检查都比"能不能映射"更保守**。数量不等或物理顺序乱序时，顺序配对的前提已经不成立，任何映射都是猜。
 - **`agreement = min(length_agreement, video_agreement)`**，不是平均。任一侧证据不成立，说明顺序假设整体不成立；取平均会让一侧的高一致率掩盖另一侧的错配。
-- **证据不足时宁可 ambiguous**：错配会把视频窗口和 task 全部错配，比不映射更危险（[loader.py](file:///g:/Lerobot/pipeline/loader.py#L1101-L1113)）。
+- **证据不足时宁可 ambiguous**：错配会把视频窗口和 task 全部错配，比不映射更危险（[loader.py](../pipeline/loader.py#L1101-L1113)）。
 - `length_arr` 只在 `len(lengths) == len(rows_arr)` 时启用。长度不等直接用会广播错位，得到一串假的一致率。
 - `_data_episode_summary()` 的 episode 顺序按**物理行序首次出现**排序（`np.argsort(first_pos)`）。`np.unique` 默认升序，会把乱序的 data 伪装成"顺序正常"，让 `data_order_sorted` 失去唯一的兜底证据。
 
 video 证据的算法是 `round((to_ts - from_ts) * fps) == rows`：窗口时长换算成帧数必须等于该集行数。这比单看 `length` 强，因为它同时验证了视频侧和帧表侧。
 
-**ambiguous 的下游后果**（`LeRobotDatasetView.locator_available`，[loader.py](file:///g:/Lerobot/pipeline/loader.py#L103-L109)）：
+**ambiguous 的下游后果**（`LeRobotDatasetView.locator_available`，[loader.py](../pipeline/loader.py#L103-L109)）：
 
 ```python
 return str(self.id_reconciliation.get("mode", "native")) != "ambiguous"
@@ -351,7 +351,7 @@ return str(self.id_reconciliation.get("mode", "native")) != "ambiguous"
 
 为什么不报 error：此时 meta 里根本没有该 episode 的视频窗口，定位必然失败。把它判成"帧数不符/任务缺失"会让**整批数据被误删**；正确语义是"不可评估"。
 
-**对上之后：懒映射，不物理重排**。帧数据里的 `episode_index` 保持原值（0..199），只在访问 meta 时翻译：
+**对上之后**：懒映射，不物理重排。帧数据里的 `episode_index` 保持原值（0..199），只在访问 meta 时翻译：
 
 ```python
 def meta_row(self, episode_index: int) -> pd.Series | None:
@@ -397,7 +397,7 @@ columns = ["length"] + [videos/*/from_timestamp, videos/*/to_timestamp]
 
 两处顺序性修复，都属于"看起来等价、实际会静默丢数据"的类型。
 
-**类型归一必须在白名单过滤之前**（[loader.py](file:///g:/Lerobot/pipeline/loader.py#L946-L958)）：
+**类型归一必须在白名单过滤之前**（[loader.py](../pipeline/loader.py#L946-L958)）：
 
 ```python
 for col in ("episode_index", "frame_index", "task_index", "index"):
@@ -1030,7 +1030,7 @@ dropped / trim_plan / rebuild_ts / repair_index / split_plan / window_plan
 
 **第 0.5 步为什么单独存在**：拆分改判里被 policy 标记 `review` 的段必须"不写入产物、也不算新 episode 编号"，否则局部缺陷会静默进入训练集。`_build_output_plan()` 返回 `(plan, review_segments)`：plan 里的每个正常段占一个新编号；review 段只留下血缘记录（源集 / 段号 / 源帧区间 / 依据），追加到 `CleaningResult.review_segments` 并写 warning。`review_segments` 会随 `quality_cleaning_notes.json` 落盘，人工可据此单独补采或复核。
 
-**第 0 步为什么必须存在**（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L382-L405)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
+**第 0 步为什么必须存在**（[manual.py](../pipeline/cleaner/manual.py#L382-L405)）：判定为 `keep`/`repair` 不代表能写出行。`total - head - tail <= 0` 时（例如 3 帧的 episode 被裁掉首尾各 2 帧），该集在产物里是零行，但 meta 里仍有它。结果是 parquet 的 `episode_index` 与 meta 不一致，后续按行查元信息 `KeyError`。
 
 所以清洗前先算每个 episode 的**实际行数**（`_episode_row_counts`：优先复用已加载的 `frames`，否则只读 `episode_index` 一列），裁完仍为 0 的直接从 `kept` 移除并写 warning。warning 而不是异常——用户需要知道"这一集被剔了"，但不该因此中断。
 
@@ -1063,7 +1063,7 @@ timestamp = frame_idx / fps          # 仅对 rebuild_ts 的 episode
 
 **裁帧也必须按整集计数**。原实现每个文件从 0 重新数行，跨文件 episode 的 `total` 只等于单文件内行数，`head <= row_pos < total - tail` 会把第二个文件的行全部判成"超出尾部"而删掉。
 
-修法分两半（[manual.py](file:///g:/Lerobot/pipeline/cleaner/manual.py#L551-L620)）：
+修法分两半（[manual.py](../pipeline/cleaner/manual.py#L551-L620)）：
 
 - 预扫一遍所有源文件只读 `episode_index` 一列，得到 `episode_totals[new_ep] = 全数据集行数`；
 - `row_pos_counter` 移出文件循环，跨文件累计行内序号。
@@ -1209,7 +1209,7 @@ N×N 距离矩阵是 O(N²) 内存；分块把峰值内存压到常量级。
 
 `scan()` 逐 batch 读，只保留 `FrameResult`，不保留点云。
 
-**文件级跳过要区分三种情况**（`_scan_columns`，[scanner.py](file:///g:/Lerobot/pipeline/pointcloud/scanner.py#L21-L34)）：
+**文件级跳过要区分三种情况**（`_scan_columns`，[scanner.py](../pipeline/pointcloud/scanner.py#L21-L34)）：
 
 | 情况 | 处理 | 理由 |
 |---|---|---|
@@ -1236,7 +1236,7 @@ envelope = {version, config_digest, feature_key, resolved}
 key = sha1({path, size, mtime_ns})
 ```
 
-`resolved` 里是自适应阈值（半径、包围盒、颜色量程）。**数据分布变了，阈值就变，旧结论必须失效**——不能只比 config digest。文件指纹用 stat 而非内容哈希，因为点云 parquet 动辄 GB，全量哈希比重扫还慢。
+`resolved` 里是自适应阈值（半径、包围盒、颜色量程）。数据分布变了，阈值就变，旧结论必须失效——不能只比 config digest。文件指纹用 stat 而非内容哈希，因为点云 parquet 动辄 GB，全量哈希比重扫还慢。
 
 ### 9.5 处置
 
@@ -1279,7 +1279,7 @@ pts[:, :3] += normal(0, 0.005 * scale)     # 抖动，避免完全重复
 
 `last_good` 是 **per episode**，不能跨 episode 借，否则会把别的场景的点云塞进来。
 
-**standalone 模式下，被跳过的分片也要原样复制**（[cleaner.py](file:///g:/Lerobot/pipeline/pointcloud/cleaner.py#L101-L116)）：
+standalone 模式下，被跳过的分片也要原样复制（[cleaner.py](../pipeline/pointcloud/cleaner.py#L101-L116)）：
 
 ```python
 if key not in names or "episode_index" not in names or "frame_index" not in names:
@@ -1298,7 +1298,7 @@ if key not in names or "episode_index" not in names or "frame_index" not in name
 
 **修复后一个点都不剩 → 回退占位，不写空 cell**
 
-`repair_frame()` 可能把整帧过滤空：坏点比例上限只统计 NaN / 离群 / 重复，**不含 `outside_ratio`**——整帧 100% 越界的帧仍判 `repair`，裁剪后 `kept == 0`。清洗器此时不是写 0 点，而是回退到同 episode 的 `last_good`（再退原值），因为 `Array2D` 的定长契约一旦被破坏，下游取 batch 直接崩（[cleaner.py](file:///g:/Lerobot/pipeline/pointcloud/cleaner.py#L142-L159)）。
+`repair_frame()` 可能把整帧过滤空：坏点比例上限只统计 NaN / 离群 / 重复，**不含 `outside_ratio`**——整帧 100% 越界的帧仍判 `repair`，裁剪后 `kept == 0`。清洗器此时不是写 0 点，而是回退到同 episode 的 `last_good`（再退原值），因为 `Array2D` 的定长契约一旦被破坏，下游取 batch 直接崩（[cleaner.py](../pipeline/pointcloud/cleaner.py#L142-L159)）。
 
 **"好帧"的判定必须先判 size**
 
@@ -1310,7 +1310,7 @@ last_good[ep] = pts if pts.size and np.isfinite(pts).all() else last_good.get(ep
 
 **stats 只重算四个量**
 
-`_rewrite_pointcloud_stats()` 一遍累加 sum / sumsq 算 mean/std，min/max 逐批合并，`count` 写总点数；**分位数沿用旧值**——精确分位数要全量排序，而 LeRobot 归一化只读 mean/std/min/max（[cleaner.py](file:///g:/Lerobot/pipeline/pointcloud/cleaner.py#L261-L314)）。
+`_rewrite_pointcloud_stats()` 一遍累加 sum / sumsq 算 mean/std，min/max 逐批合并，`count` 写总点数；**分位数沿用旧值**——精确分位数要全量排序，而 LeRobot 归一化只读 mean/std/min/max（[cleaner.py](../pipeline/pointcloud/cleaner.py#L261-L314)）。
 
 ### 9.8 处置阈值的计算口径
 
@@ -1318,7 +1318,7 @@ last_good[ep] = pts if pts.size and np.isfinite(pts).all() else last_good.get(ep
 ratio = max(non_finite_ratio, outlier_ratio + duplicate_ratio)
 ```
 
-NaN 与离群点可能是同一批点，三者相加会重复计数；`outside_ratio` 不进这个上限（整帧越界的 0 点回退见 9.7）。`decide()` 先逐帧生成处置，再用人工 `overrides` 统一覆盖；覆盖只改 `disposition` 与 note，不动证据（[policy.py](file:///g:/Lerobot/pipeline/pointcloud/policy.py#L61-L83)）。
+NaN 与离群点可能是同一批点，三者相加会重复计数；`outside_ratio` 不进这个上限（整帧越界的 0 点回退见 9.7）。`decide()` 先逐帧生成处置，再用人工 `overrides` 统一覆盖；覆盖只改 `disposition` 与 note，不动证据（[policy.py](../pipeline/pointcloud/policy.py#L61-L83)）。
 
 ---
 
@@ -1521,9 +1521,9 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 | `MotionClip` | `(T, D)` + 通道名 | 重定向后的 1-DOF 关节角、根位姿 | MotionDecode CSV |
 | `GaitClip` | `(T, J, 3)` 位置 + `(T, J, 4)` 局部旋转 | 骨骼层级与逐帧几何 | BVH / FZMotion / FK |
 
-为什么不用 DataFrame：骨骼时序是 `(T, J, ·)` 三维张量，二维帧表装不下"每帧 × 每关节 × 多分量"，硬拍平会丢关节名与层级。为什么保留两个 IR：MotionDecode 只有关节角，没有逐关节位置和局部四元数，塞进 `GaitClip` 要伪造字段（[motion.py](file:///g:/Lerobot/verticals/gait_unit/motion.py#L8-L22)）。
+为什么不用 DataFrame：骨骼时序是 `(T, J, ·)` 三维张量，二维帧表装不下"每帧 × 每关节 × 多分量"，硬拍平会丢关节名与层级。为什么保留两个 IR：MotionDecode 只有关节角，没有逐关节位置和局部四元数，塞进 `GaitClip` 要伪造字段（[motion.py](../verticals/gait_unit/motion.py#L8-L22)）。
 
-`validate_clip()` 只做**结构层**校验，三条刻意放行（[ir.py](file:///g:/Lerobot/verticals/gait_unit/ir.py#L130-L158)）：
+`validate_clip()` 只做**结构层**校验，三条刻意放行（[ir.py](../verticals/gait_unit/ir.py#L130-L158)）：
 
 - NaN 不是结构错误：marker 遮挡丢点是真实采集现象，留给 G1 规则；
 - 重复时间戳不是结构错误：盖章粗化是质检对象；
@@ -1531,19 +1531,19 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 
 ### 16.3 适配器：把四类源收敛到 IR
 
-`parse_bvh()`（[bvh.py](file:///g:/Lerobot/verticals/gait_unit/adapters/bvh.py#L83-L184)）：
+`parse_bvh()`（[bvh.py](../verticals/gait_unit/adapters/bvh.py#L83-L184)）：
 
 - 递归解析 `JOINT { ... }`，`End Site` 也作为叶子关节进 IR（命名 `<父>_end`），骨长规则需要它；
 - `CHANNELS` 的声明顺序就是内旋顺序，四元数按声明顺序左乘；角度从度转弧度；
 - 每帧位置 = 父位置 + 父世界旋转作用于 `OFFSET`，非根关节的 position 通道按 BVH 标准忽略；
 - `scale` 只缩放位置不动旋转；`up_axis` 只写进 `source`，不做坐标变换——垂直轴由下游规则显式读取。
 
-`load_motiondecode_csv()`（[motiondecode.py](file:///g:/Lerobot/verticals/gait_unit/adapters/motiondecode.py#L41-L90)）：
+`load_motiondecode_csv()`（[motiondecode.py](../verticals/gait_unit/adapters/motiondecode.py#L41-L90)）：
 
 - 列名即语义（`dof_<关节>(rad)`），29 个 dof 与 G1 一一对应；缺根位置列直接报错；
 - 非数值列只有"过半可转数值"才收，否则整列丢弃并 warning；NaN 原样保留。
 
-`load_fzmotion_points()`（[fzmotion.py](file:///g:/Lerobot/verticals/gait_unit/adapters/fzmotion.py#L34-L90)）：
+`load_fzmotion_points()`（[fzmotion.py](../verticals/gait_unit/adapters/fzmotion.py#L34-L90)）：
 
 - 长表 → `(T, M, 3)`，marker_id 升序映射为 `marker_000...`；
 - **变化点分帧**而不是 unique 去重：重复时间戳必须保留成独立帧，否则盖章证据被吞；
@@ -1553,35 +1553,35 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 
 ### 16.4 三层规则的关键实现
 
-**Tier 1 通道级**（[channel_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/channel_rules.py#L46-L141)）
+**Tier 1 通道级**（[channel_rules.py](../verticals/gait_unit/qc_rules/channel_rules.py#L46-L141)）
 
 - `rule_mad_jump`：`z = |x − median| / (1.4826·MAD)`，NaN 不参与统计，`MAD=0` 的通道跳过（否则分母为零产生假警报），常值通道交给 `rule_constant_channel` 单独留痕；
 - `skip_channel_patterns` 用 fnmatch 整条跳过通道——高动态动作里 `root_pos_*` 的"跳变"由动作本身支配，跳过它是 profile 层的决定；
 - `rule_nan_runs` / `rule_constant_channel` / `rule_range_check` 都只产 findings，不给处置。
 
-**Tier 2 关节级**：`load_g1_limits()` 把 URDF 限位表映射成 `dof_*(rad)` 通道；覆盖率不足 29/29 直接抛错，"宁可拒绝也不静默降级"（[limits.py](file:///g:/Lerobot/verticals/gait_unit/limits.py#L28-L61)）。
+**Tier 2 关节级**：`load_g1_limits()` 把 URDF 限位表映射成 `dof_*(rad)` 通道；覆盖率不足 29/29 直接抛错，"宁可拒绝也不静默降级"（[limits.py](../verticals/gait_unit/limits.py#L28-L61)）。
 
-**Tier 3 空间级**（[spatial_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/spatial_rules.py#L60-L153)）
+**Tier 3 空间级**（[spatial_rules.py](../verticals/gait_unit/qc_rules/spatial_rules.py#L60-L153)）
 
 - `compute_foot_contact`：地面参考 = 各足沿垂直轴的**观测最小值**，自动吸收踝原点到鞋底的未知偏移；垂直轴优先显式 `up`，其次 `source["up_axis"]`（BVH=Y、MotionDecode=Z），最终回落 Z；
 - `rule_foot_skating`：接触期内水平速度 > `speed_max` 判打滑，速度用 `np.gradient` 中心差分；
 - `rule_ground_penetration`：**必须显式给 `ground_z`**。缺省时自动地面就是观测最小值，数学上不存在"低于它"的帧，规则如实返回 skipped 而不是硬造警报；
 - `rule_flight_phase`：双脚同时离地 ≥ 6 帧只做信息留痕——跳/跑的腾空是动作本身，是否异常交给动作类别 profile。
 
-**骨骼级**（[skeleton_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/skeleton_rules.py#L51-L146)）
+**骨骼级**（[skeleton_rules.py](../verticals/gait_unit/qc_rules/skeleton_rules.py#L51-L146)）
 
 - 时间戳缺口：`diff > 3 × 正间隔中位数`，并估算缺了几帧；
 - 盖章重复：`diff == 0` 的连续段；
 - 关节旋转超限：`2·acos(clamp(w)) > 170°`，是粗探针，不做逐关节解剖学限位；
 - 骨长漂移：任一骨长偏离自身中位数 > 2%，只抓**局部**漂移——整体平移骨长不变，抓不到。
 
-**点级**（[point_rules.py](file:///g:/Lerobot/verticals/gait_unit/qc_rules/point_rules.py#L37-L86)）：marker 缺测占比、marker 位移的 MAD 稳健 Z（`k=8`），任一端 NaN 的步长不参与统计，避免与 dropout 双重报警。
+**点级**（[point_rules.py](../verticals/gait_unit/qc_rules/point_rules.py#L37-L86)）：marker 缺测占比、marker 位移的 MAD 稳健 Z（`k=8`），任一端 NaN 的步长不参与统计，避免与 dropout 双重报警。
 
 所有规则的 `runs` 一律 `[start, end)` 左闭右开；规则无处置权。
 
 ### 16.5 先有靶子再写规则：注入器与基准
 
-`make_clean_clip()` 合成一条恒定骨长的步行基线，四类注入对应真实采集最常见的病（[defects.py](file:///g:/Lerobot/verticals/gait_unit/defects.py#L46-L180)）：
+`make_clean_clip()` 合成一条恒定骨长的步行基线，四类注入对应真实采集最常见的病（[defects.py](../verticals/gait_unit/defects.py#L46-L180)）：
 
 | 注入 | 形态 | 刻意设计的边界 |
 |---|---|---|
@@ -1590,7 +1590,7 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 | `inject_duplicate_stamp` | 时间戳复制前一帧 | 全片交替粗化（Pico 15Hz 盖章 / 30Hz 数据） |
 | `inject_joint_limit` | 目标关节附加 60–120° 旋转 | 需要 `rotations`，点级 IR 直接拒绝 |
 
-`run_benchmark()` 的匹配口径（[benchmark.py](file:///g:/Lerobot/verticals/gait_unit/benchmark.py#L250-L348)）：
+`run_benchmark()` 的匹配口径（[benchmark.py](../verticals/gait_unit/benchmark.py#L250-L348)）：
 
 - 真值 target = 受影响关节，帧区间必须与 finding 的 runs 有交叠；drift 的子树内任一关节命中都算；
 - **precision 的分母不含底片基线 findings**：真实数据自带的步态拐点也会被标记，它们既非 TP 也非 FP，混进分母会把 precision 压低；
@@ -1599,22 +1599,22 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 
 ### 16.6 profile：k 不能只按误报调
 
-[profiles.py](file:///g:/Lerobot/verticals/gait_unit/profiles.py#L8-L100) 的两层设计来自 LAFAN1 校准的教训：
+[profiles.py](../verticals/gait_unit/profiles.py#L8-L100) 的两层设计来自 LAFAN1 校准的教训：
 
 - 单全局 k 无法同时服务 walk（本底 21/千帧×关节）和 ground（49）；要把本底压到 ≤1 需 walk k=23、fight k=123，稳健 Z≈6 的中等真实缺陷会全部致盲；
-- 所以 **k 保持查全优先（默认 6）**，校准表只用于给复核队列排序；
+- 所以 k 保持查全优先（默认 6），校准表只用于给复核队列排序；
 - 高动态专门档：`k=10` + 跳过 `root_pos_*`（jump 样本里 root_pos_z 独占 1055/4740 帧，被动作本身支配）。
 
 ### 16.7 FK：URDF 到骨架
 
-`load_skeleton()`（[kinematics.py](file:///g:/Lerobot/verticals/gait_unit/kinematics.py#L76-L179)）：
+`load_skeleton()`（[kinematics.py](../verticals/gait_unit/kinematics.py#L76-L179)）：
 
 - 先找唯一根链接（不在任何 child 集合里的 parent），多根即报错；
 - BFS 建骨架，锚点 = `[根链接] + 各关节原点`；
 - `origin` / `axis` 是 URDF 规定的空格分隔字符串，不是 `x=/y=/z=` 属性；缺 `axis` 的旋转关节直接拒绝；
 - 旋转关节 = `revolute` / `continuous`，其名字必须与 MotionDecode 的 `dof_*` 通道一一对应。
 
-`fk_motion_clip()`（[kinematics.py](file:///g:/Lerobot/verticals/gait_unit/kinematics.py#L182-L232)）：
+`fk_motion_clip()`（[kinematics.py](../verticals/gait_unit/kinematics.py#L182-L232)）：
 
 - 缺任何一个 required 通道就抛错，**不静默补零**；
 - 逐帧：`q_child = q_parent ⊗ q_origin ⊗ R(axis, angle)`，`p_child = p_parent + q_parent·origin`；
@@ -1623,7 +1623,7 @@ G3 重定向：retarget/（门控：URDF/MJCF + 验证闭环到位才开工）
 
 ### 16.8 report：批量入口
 
-`run_gait_report()`（[report.py](file:///g:/Lerobot/verticals/gait_unit/report.py#L129-L179)）：
+`run_gait_report()`（[report.py](../verticals/gait_unit/report.py#L129-L179)）：
 
 - 按**表头**分类而不是扩展名：含 `root_pos_x(m)` → MotionDecode，含 `marker_id` → FZMotion 点集，其余跳过并留痕；
 - 单文件异常只记 `{"error": ...}`，不拖垮整批；

@@ -82,9 +82,7 @@ DEFAULT_ARCHIVE = "soma_uniform.tar.gz"
 DEFAULT_MAX_MB = 50
 
 
-# ---------------------------------------------------------------------------
 # 一、下载：小文件走 snapshot_download，大包走 Range 流式截断
-# ---------------------------------------------------------------------------
 
 def require_token() -> str:
     """提前检查 gated 访问凭证，避免下载到一半才报 401。"""
@@ -213,9 +211,7 @@ def fetch_motion_samples(
     return saved
 
 
-# ---------------------------------------------------------------------------
 # 二、BVH 解析：层级 + 通道 + 帧率（不依赖项目内部 IR，保持可独立运行）
-# ---------------------------------------------------------------------------
 
 @dataclass
 class Joint:
@@ -336,7 +332,7 @@ def frames_to_dataframes(bvh: BvhFile) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
             ch_cols.append(f"{joint.name}.{ch}")
         ch_data.append(block)
 
-        # --- 前向运动学：局部旋转按 CHANNELS 声明顺序左乘（内旋） ---
+        # 前向运动学：局部旋转按 CHANNELS 声明顺序左乘（内旋）
         local = np.tile(np.eye(3), (bvh.nframes, 1, 1))
         pos = np.zeros((bvh.nframes, 3))
         for k, ch in enumerate(joint.channels):
@@ -371,9 +367,7 @@ def frames_to_dataframes(bvh: BvhFile) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
     return channels_df, world_df, root_df
 
 
-# ---------------------------------------------------------------------------
 # 三、报告：命名 / 帧率 / 层级 / 数据结构
-# ---------------------------------------------------------------------------
 
 def print_hierarchy(bvh: BvhFile, max_joints: int = 120) -> None:
     print("\n骨骼树（缩进 = 层级深度，括号内为 OFFSET 与通道数）：")
@@ -476,9 +470,7 @@ def save_parquet(bvh: BvhFile, out_dir: Path) -> None:
     print(f"[保存] {out_dir}/{base}__*.parquet")
 
 
-# ---------------------------------------------------------------------------
 # 四、入口
-# ---------------------------------------------------------------------------
 
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BONES-SEED BVH 样本级探查（只下 50MB）")

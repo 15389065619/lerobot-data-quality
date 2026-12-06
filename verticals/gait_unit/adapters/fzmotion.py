@@ -5,12 +5,12 @@
 #
 #     http://www.apache.org/licenses/LICENSE-2.0
 
-"""FZMotion 光学动捕 marker 长表 CSV → GaitClip **点级子集**适配器。
+"""FZMotion 光学动捕 marker 长表 CSV → GaitClip 点级子集适配器。
 
 与 adapters/fzmotion_csv_loader.py 的关系：
   loaders/ 版本把 marker 点打包成 LeRobot 帧表（observation.state 定长向量），
   服务 VLA 数据域；本适配器面向步态 IR，保留 (T, M, 3) 的 marker 结构与
-  marker 命名——**点级子集**：positions 有、rotations/parents 恒为 None，
+  marker 命名——点级子集：positions 有、rotations/parents 恒为 None，
   骨骼级规则（G1.1/G1.3）自动标记不适用。
 
 marker → 骨骼（拟合/配骨骼）是独立跳步，本适配器不做——契约见模块 docstring。

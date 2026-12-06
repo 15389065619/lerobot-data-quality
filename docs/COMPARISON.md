@@ -247,7 +247,7 @@ rosbag2 录制 / any4lerobot 转换（AgiBot / OpenX / LIBERO / RoboMIND → LeR
 接入实测的两条补充结论（2026-11-17 评审后补记）：
 
 1. **score 出线建议与本项目红线直接冲突**：`doctor_score.json` 的 `recommended_drops = [10, 48]`，恰是两个 ±π 卷绕集——卷绕是表示等价、数据自洽，按 doctor 建议执行就是删数据。这比「13 集命中多为噪声」更能说明为什么修复权不能外放。
-2. **「13 集为噪声」依赖故障定义，须与「doctor 报了 13 集」分开表述**。严格的对照实验需先给 50 集打标签（ok / truncated / wrap / action_spike / zero_var），按检查项算 precision/recall；当前材料支撑「能力对照 + 源码级机制复算」，升级为正式 P/R 表是待办。
+2. 「13 集为噪声」依赖故障定义，须与「doctor 报了 13 集」分开表述。严格的对照实验需先给 50 集打标签（ok / truncated / wrap / action_spike / zero_var），按检查项算 precision/recall；当前材料支撑「能力对照 + 源码级机制复算」，升级为正式 P/R 表是待办。
 
 实测踩到的接入成本：
 

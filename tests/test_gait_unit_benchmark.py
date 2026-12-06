@@ -71,7 +71,7 @@ def test_match_clip_level_truth():
 
 def test_benchmark_on_clip_rules_catch_all_types():
     """合成干净底片上，四类注入缺陷必须全部被对应规则查全（查全率 100%）；
-    误报 = 未命中真值 **且** 底片基线解释不了的 finding——必须为零。"""
+    误报 = 未命中真值且底片基线解释不了的 finding——必须为零。"""
     from verticals.gait_unit.benchmark import _matches_baseline
     from verticals.gait_unit.qc_rules.channel_rules import rule_mad_jump
 

@@ -516,7 +516,7 @@ def _check_index_continuity(dataset: LeRobotDatasetView) -> DatasetIssue | None:
     """校验 index 语义，判据按 codebase_version 区分。
 
     v3.0：index 是全局绝对帧号，必须 0..N-1 各出现一次。
-    v2.x：每个 episode 一个 parquet，index 是 episode 内帧号，**每集从 0 起是规范**。
+    v2.x：每个 episode 一个 parquet，index 是 episode 内帧号，每集从 0 起是规范。
           用 v3 的「全表唯一」判据会把完全合规的 v2.1 数据判成 index 断裂——
           这正是 humanoid_everyday_h1（1418 集、每集归零）被误报的原因。
     """

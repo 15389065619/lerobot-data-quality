@@ -14,12 +14,10 @@
 | 给项目加规则 / 修复动作 | [项目教学文档.md](项目教学文档.md) §4 | 二次开发 checklist |
 | 查实验数字与已知边界 | [EVAL.md](EVAL.md) | 全量实测档案；含 B+ 等量对照 |
 | 复盘翻车史 | [POSTMORTEM.md](POSTMORTEM.md) | 四次「测试全绿但结论错了」的完整记录 |
-| 讲清每条规则保护模型什么 | [RULES_TO_MODEL_RISK.md](RULES_TO_MODEL_RISK.md) | 规则 → 训练失效模式映射；证据分级与面试口径 |
+| 讲清每条规则保护模型什么 | [RULES_TO_MODEL_RISK.md](RULES_TO_MODEL_RISK.md) | 规则 → 训练失效模式映射；证据分级与表述口径 |
 | 选型对比 | [COMPARISON.md](COMPARISON.md) | 与 LeRobot 官方工具链 / lerobot-doctor / DataDoctor 的对照 |
 | 查 A/B 实验结论与决策过程 | [项目知识库.md](项目知识库.md) §4 | Kaggle 实验完整档案（A/B′/B+ 三臂 + 预注册判读规则） |
 | 看真实数据集实操记录 | [RUN_OMX_SENTRY_1.md](RUN_OMX_SENTRY_1.md) | omx_sentry_1 从导入到验收的完整现场 |
-| 面试冲刺 | [面试通关秘籍.md](面试通关秘籍.md) | 高频问题、话术、A/B/B+ 数字口径 |
-| 论文成稿 | [论文.md](论文.md) | 系统 + 光捕 + 多 seed + B+ 等量对照 |
 | 验收清单 | [项目拆解与验收.md](项目拆解与验收.md) | 快速/完整验收步骤、不变量、已知漂移 |
 | 看 lerobot-doctor 拆解 | [拆解_lerobot-doctor_整体架构.md](拆解_lerobot-doctor_整体架构.md) | 外部工具对照拆解 |
 | 看光捕与点云专题 | [拆解_光捕与点云.md](拆解_光捕与点云.md) / [SOURCE_WALKTHROUGH.md](SOURCE_WALKTHROUGH.md) §9/§16 | 点云 8 条规则、两级 IR、三层 Tier |
@@ -32,7 +30,7 @@
 |---|---|
 | [TUTORIAL.md](TUTORIAL.md) | 入门教程（全局地图 → 模块拆解 → 代码精讲） |
 | [CODE_MAP.md](CODE_MAP.md) | 源码导航图（8 个主干模块 + 行数 + 修改入口） |
-| [项目教学文档.md](项目教学文档.md) | 使用手册 + 测试组织 + 面试话术底稿 + 二次开发 |
+| [项目教学文档.md](项目教学文档.md) | 使用手册 + 测试组织 + 项目讲解思路 + 二次开发 |
 | [项目知识库.md](项目知识库.md) | 活文档：地图、逐函数精讲、A/B/B+ 决策档案、gait_unit 专题 |
 | [SOURCE_WALKTHROUGH.md](SOURCE_WALKTHROUGH.md) | 源码级拆解全集（loader 到 cleaner 到点云到光捕） |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架构设计说明书 |
@@ -41,8 +39,6 @@
 | [RULES_TO_MODEL_RISK.md](RULES_TO_MODEL_RISK.md) | 规则与模型训练脆弱点的映射 |
 | [COMPARISON.md](COMPARISON.md) | 选型对比 |
 | [RUN_OMX_SENTRY_1.md](RUN_OMX_SENTRY_1.md) | 真实数据集端到端实操记录 |
-| [面试通关秘籍.md](面试通关秘籍.md) | 面试问题与话术底稿 |
-| [论文.md](论文.md) | 论文成稿（含 B+ 等量对照） |
 | [项目拆解与验收.md](项目拆解与验收.md) | 验收清单与不变量 |
 | [拆解_lerobot-doctor_整体架构.md](拆解_lerobot-doctor_整体架构.md) | 外部工具架构拆解 |
 | [拆解_光捕与点云.md](拆解_光捕与点云.md) | 光捕 / 点云专题拆解 |
@@ -52,5 +48,5 @@
 ## 建议阅读路径
 
 - **新人**：TUTORIAL → 跑一遍 demo（README 快速开始）→ 项目教学文档 §1 → SOURCE_WALKTHROUGH（按需查）
-- **面试前**：SOURCE_WALKTHROUGH 文末速查表 → POSTMORTEM（诚实边界素材）→ 知识库 §4（A/B 决策档案）
+- **讲解项目前**：SOURCE_WALKTHROUGH 文末速查表 → POSTMORTEM（诚实边界素材）→ 知识库 §4（A/B 决策档案）
 - **二次开发**：项目教学文档 §4 → ARCHITECTURE §7（规则契约）→ 知识库 §11（测试设计）

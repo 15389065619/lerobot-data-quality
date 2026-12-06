@@ -92,7 +92,7 @@ def parse_bvh(path: str | Path, scale: float = 1.0, up_axis: str = "y") -> GaitC
     source["up_axis"] 供空间规则自动取用，不做坐标变换。
 
     全局位置由前向运动学算出（root 平移 + 父世界旋转作用于 OFFSET），
-    rotations 存各关节的**局部**旋转（相对父关节，含 End Site 的单位四元数）。
+    rotations 存各关节的局部旋转（相对父关节，含 End Site 的单位四元数）。
     注意：非根关节的 Xposition/Yposition/Zposition 通道若为静态 OFFSET
     回显（LAFAN1 系如此），本解析按 BVH 标准忽略之（FK 用 OFFSET）。
 

@@ -14,7 +14,7 @@
     dof_left_hip_pitch_joint(rad), ..., dof_right_wrist_yaw_joint(rad)
 
 列名自带语义：29 个 dof_* 通道 = Unitree G1 机器人 1-DOF 关节角（弧度），
-即 MotionDecode 软件已把光捕**重定向到 G1 人形骨架**——本适配器不涉及
+即 MotionDecode 软件已把光捕重定向到 G1 人形骨架——本适配器不涉及
 重定向，只做忠实转换。
 
 与 adapters/motiondecode_csv_loader.py 的关系：

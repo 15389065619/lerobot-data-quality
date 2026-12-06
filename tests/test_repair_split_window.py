@@ -207,7 +207,7 @@ def test_soft_rules_never_auto_drop():
     assert decision.disposition == "keep"
 
 
-# ---- 拆分白名单改判（frame_count too_many）：孤立多 take 集不再整集剔除 ----
+# 拆分白名单改判（frame_count too_many）：孤立多 take 集不再整集剔除
 
 def _take_dataset(lengths: list[int], ep: int = 1) -> _StubDataset:
     """多 take 桩：meta 每段一行，data 帧号每段从 0 重排。"""

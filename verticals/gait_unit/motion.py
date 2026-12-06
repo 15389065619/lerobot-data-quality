@@ -8,7 +8,7 @@
 """光捕/重定向轨迹的通道级 IR（MotionClip）。
 
 为什么是第二个 IR 而不是复用 GaitClip：
-  CHINGMU MotionDecode 导出的是**重定向后的 1-DOF 关节角轨迹**（29 个
+  CHINGMU MotionDecode 导出的是重定向后的 1-DOF 关节角轨迹（29 个
   dof_* 通道 + 根位置/四元数，无显式时间戳，帧序即时间）。它没有逐关节
   位置，也没有关节局部四元数——塞进 GaitClip 需要伪造字段。
   通道级 IR 承认"我只有 T×D 数值通道 + 通道名"这一事实，让 QC 分层：

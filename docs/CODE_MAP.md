@@ -24,7 +24,7 @@ main.py                 ← 编排 8 个阶段，落盘 intermediate/
    └─ pipeline/visualizer.py    5 张诊断图
 ```
 
-**关键设计：检测（validator）与决策（policy）分离。** 同一份检测结果换配置可重新出处置，不用重扫视频。
+**关键设计**：检测（validator）与决策（policy）分离。同一份检测结果换配置可重新出处置，不用重扫视频。
 
 ---
 
@@ -175,7 +175,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 - 若 `drop` 仍为 0 → **熔断优先于 `--on-review`**；
 - 若 `drop` 变为 7 → `--on-review` 优先。
 
-再去 `policy.py` 里找对应分支，验证你的推断。**测出来的优先级比读十遍代码记得牢。**
+再去 `policy.py` 里找对应分支，验证你的推断。测出来的优先级比读十遍代码记得牢。
 
 ---
 

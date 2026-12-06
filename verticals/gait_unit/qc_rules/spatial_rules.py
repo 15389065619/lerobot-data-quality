@@ -18,7 +18,7 @@
   - 足端锚点名 = URDF 里脚的末端关节锚点（G1 = left/right_ankle_roll_joint）；
   - 地面高度：显式 ground_z 优先；缺省用逐足观测最小 z（此时足端只可能
     等于或高于"地面"，穿透规则退化为 no-op——诚实写进 docstring）；
-  - 高动态动作（跳/跑）的腾空与冲击是**动作本身**，findings 定级为
+  - 高动态动作（跳/跑）的腾空与冲击是动作本身，findings 定级为
     信息留痕，是否判缺陷由动作类别 profile 决定（同 Tier 2 的哲学）。
 """
 
@@ -61,7 +61,7 @@ def compute_foot_contact(clip: GaitClip, foot_names: tuple[str, ...] = DEFAULT_F
                          h_max: float = 0.05, up: str | None = None) -> dict:
     """足端接触状态机：接触 = 足端高度 ≤ 地面参考 + h_max。
 
-    地面参考 = 各足沿**垂直轴**的观测最小值（站立帧在真实数据里占多数，
+    地面参考 = 各足沿垂直轴的观测最小值（站立帧在真实数据里占多数，
     最小值即"脚放地上"的高度，自动吸收踝原点到鞋底的未知偏移）。
     垂直轴：up 参数优先，缺省读 clip.source["up_axis"]（BVH=Y-up，
     MotionDecode=Z-up），最终回落 Z。
@@ -112,7 +112,7 @@ def rule_ground_penetration(clip: GaitClip, foot_names: tuple[str, ...] = DEFAUL
                             up: str | None = None) -> list[dict]:
     """足端低于地面参考线 eps 以上。
 
-    ground_z 必须显式给出（**沿垂直轴**的地面高度）；不给出时规则退化为
+    ground_z 必须显式给出（沿垂直轴的地面高度）；不给出时规则退化为
     no-op 并在 findings 里如实记录——自动地面 = 观测最小值，数学上不存在
     "低于它"的帧，硬造一个假警报就是自欺。
     """

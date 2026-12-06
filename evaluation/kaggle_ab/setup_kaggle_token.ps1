@@ -29,7 +29,7 @@ if (Test-Path $legacy) {
 Write-Host '正在验证...' -ForegroundColor Cyan
 python -m kaggle datasets list -m 3
 if ($LASTEXITCODE -eq 0) {
-    Write-Host '凭据可用，回对话里说一声即可' -ForegroundColor Green
+    Write-Host '凭据可用' -ForegroundColor Green
 } else {
     Write-Host '验证失败：检查 token 是否过期或被截断' -ForegroundColor Yellow
 }

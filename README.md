@@ -2,11 +2,11 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-477%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-489%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-面向机器人模仿学习的数据治理引擎。它不训练模型，只回答三个问题：**这份数据能不能训、怎么修、修完值多少。**
+面向机器人模仿学习的数据治理引擎。它不训练模型，只回答三个问题：这份数据能不能训、怎么修、修完值多少。
 
 输入本地 LeRobot 数据集（v3.0 / v2.1 布局：parquet + mp4，可选点云），输出清洗后的数据集、逐 episode 报告与可复核队列。源数据严格只读，仓库不含训练代码。
 
@@ -38,10 +38,10 @@
 
 ## 核心能力
 
-- **Core Engine** — 自适应阈值（median ± k·MAD）与四档处置 keep / repair / review / drop，能用修复解决的不删；`--streaming` 按 parquet 分片扫描、点云按 batch 流式处理，逐帧表不驻留内存；并发结论与串行逐位一致，`--incremental` 复用已算结论；`precheck()` 可接 CI
-- **High Extensibility** — `adapters/`（ROS Bag / FZMotion / MotionDecode）与 `verticals/gait_unit/`（光捕第二产线）同主线零依赖；适配器只把异构数据读成帧表，缺陷统一交下游规则裁决
-- **Closed-loop Evaluation** — Kaggle 训 SmolVLA 做 A/B：最小修复臂优于完整清洗臂（同 epoch −0.021，t=−5.45），多 seed 复验 −0.0199 ± 0.0023；窗口级 DiD（−0.046，t=−3.76）说明被 drop 的窗口仍携带可学习信号，处置政策据此改为 repair-not-drop
-- **Dynamic Trade-off** — 结构错位（多段 take、视频窗口漂移、时间轴/索引不一致）在小数据集上默认 repair 以保住多样性；总帧数超过 `defaults.scale_policy` 阈值（默认 100 万帧）时改判 drop，因为重编码的算力开销与 PTS 偏移风险随规模放大
+- **核心引擎**：自适应阈值（median ± k·MAD）与四档处置 keep / repair / review / drop，能用修复解决的不删；`--streaming` 按 parquet 分片扫描、点云按 batch 流式处理，逐帧表不驻留内存；并发结论与串行逐位一致，`--incremental` 复用已算结论；`precheck()` 可接 CI
+- **可扩展**：`adapters/`（ROS Bag / FZMotion / MotionDecode）与 `verticals/gait_unit/`（光捕第二产线）同主线零依赖；适配器只把异构数据读成帧表，缺陷统一交下游规则裁决
+- **闭环评估**：Kaggle 上训 SmolVLA 做 A/B 对照，最小修复臂优于完整清洗臂（同 epoch −0.021，t=−5.45），多 seed 复验 −0.0199 ± 0.0023；窗口级 DiD（−0.046，t=−3.76）说明被 drop 的窗口仍携带可学习信号，处置政策据此改为 repair-not-drop
+- **规模权衡**：结构错位（多段 take、视频窗口漂移、时间轴/索引不一致）在小数据集上默认 repair 以保住多样性；总帧数超过 `defaults.scale_policy` 阈值（默认 100 万帧）时改判 drop，因为重编码的算力开销与 PTS 偏移风险随规模放大
 
 ![架构动图](docs/architecture.gif)
 
@@ -171,7 +171,7 @@ lerobot-data-quality-bvh \
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 477 passed
+python -m pytest tests      # 489 passed
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
@@ -182,7 +182,7 @@ CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%�
 |---|---|
 | [docs/INDEX.md](docs/INDEX.md) | 教学文档总导航：按目的路由 |
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | 三层讲解教程，从入门到实现 |
-| [docs/项目教学文档.md](docs/项目教学文档.md) | 使用手册（安装/参数/排错）、二次开发指南与面试话术底稿 |
+| [docs/项目教学文档.md](docs/项目教学文档.md) | 使用手册（安装/参数/排错）、项目讲解思路与二次开发指南 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计、权衡、编号对齐案例；§7 附全部规则与 Schema 契约 |
 | [docs/SOURCE_WALKTHROUGH.md](docs/SOURCE_WALKTHROUGH.md) | 按 main.py 执行顺序的逐模块源码走读 |
 | [docs/项目知识库.md](docs/项目知识库.md) | 活文档：全局地图、A/B 决策档案、gait_unit 专题、术语表 |
