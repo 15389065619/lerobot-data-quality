@@ -40,9 +40,14 @@ Thumbs.db
 
 # 论文与配图：本地归档，不进入公开仓库（2026-11-26 从仓库移除；docs/ 下的副本 2026-12-06 移除）
 /论文.md
-/docs/论文.md
 /evaluation/paper_figures/
 /evaluation/generate_paper_figures.py
 
-# 本地个人材料：不进入公开仓库（2026-12-06 从仓库移除）
-/docs/面试通关秘籍.md
+# docs/ 下的 Markdown 默认不公开：教学、拆解、表述口径类文档和面试材料只留本地
+# （2026-12-06 从仓库移除）。新增要公开的文档时，在下面加一行 !/docs/xxx.md
+/docs/*.md
+!/docs/ARCHITECTURE.md
+!/docs/COMPARISON.md
+!/docs/EVAL.md
+!/docs/POSTMORTEM.md
+!/docs/RUN_OMX_SENTRY_1.md
