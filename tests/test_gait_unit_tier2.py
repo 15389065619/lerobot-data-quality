@@ -78,9 +78,13 @@ def test_profile_resolution():
 
 
 def test_profile_params_carry_calibrated_baseline():
-    """LAFAN1 校准表存在时，类别档位应附带本底报警率（k=6）。"""
+    """LAFAN1 校准表存在时，类别档位应附带本底报警率（k=6）。
+
+    校准表 2026-12-06 按滑动窗口版 mad_jump 重跑（f66a9ad 之后），walk 的
+    本底从整集 MAD 版的 21.32 降到 1.49；规则再变时这个静态值要跟着重标。
+    """
     params = profile_params("walk")
-    assert params.get("baseline_rate_per_1k") == pytest.approx(21.32)
+    assert params.get("baseline_rate_per_1k") == pytest.approx(1.49)
     # 未校准的类别不带 baseline 字段
     assert "baseline_rate_per_1k" not in profile_params("high_dynamic")
 

@@ -14,7 +14,7 @@
   benchmark_on_clip   单底片 × 一次注入 → 全规则 → 与真值匹配（单 k 版本）
   run_benchmark       一批真实底片 × trials 注入 → recall_by_type / precision /
                       按类别聚合；mad_ks 传多个 k 时一次注入、mad_jump 按 k
-                      各评一轮（四类缺陷中只有 drift 的检出依赖 k）
+                      各评一轮（四类缺陷中只有 joint_limit 的查全随 k 变化）
   calibrate_bvh_categories  LAFAN1 全库逐类别的 mad_jump 本底报警率表
                       （纯解析无 FK，供 profiles 分档与跨域对照）
 
@@ -31,6 +31,18 @@
   - 空间规则（接触/腾空）不进基准——四类注入缺陷不触碰接触语义；
   - marker 规则不进基准——LAFAN1 是骨骼级（marker 基准待有 marker 真数据）；
   - 多缺陷叠加注入留待 v2（单缺陷匹配语义干净）。
+
+已知口径问题（2026-12-06 全库重跑时确认，留待 v2 修，EVAL §13.6）：
+  - inject_random 选漂移目标时不排除 End Site；部分末端骨段长度为 0，
+    中位长度为 0 的骨段被骨长规则跳过——注入在零长末端骨段上、且起始
+    位置在全片一半之后的漂移会漏检（全库 10 例，普通关节 66/66 检出）；
+  - inject_drift 的偏移按从片头算起的时间增长，起始位置越靠后跳变越大，
+    基准只覆盖大跳变，小幅慢漂移未覆盖；
+  - 通道级 finding 匹配不上片段级真值（frame_drop / duplicate_stamp），
+    丢帧接缝处 mad_jump 的连带报警会计为误报（k=6 时 8 条）；
+  - 匹配不区分 finding 是否为底片固有：注入关节的通道在干净底片上就有
+    mad_jump 报警时，不注入也算检出（全库 101 例里 44 例如此，k=6 的
+    50 例检出里有 27 例是这种自动命中，注入导致的检出四个 k 下约 23 例）。
 """
 
 from __future__ import annotations
@@ -257,9 +269,11 @@ def run_benchmark(files: list[Path], trials_per_file: int = 5, seed: int = 0,
                   mad_ks: tuple[float, ...] = (6.0,)) -> dict:
     """对一批真实底片跑基准。返回汇总 dict（含 JSON 可序列化全部内容）。
 
-    mad_ks 传多个 k 时一次注入、mad_jump 按 k 各评一轮——四类注入缺陷中
-    只有 drift 的查全依赖 k（mad_jump 是它的检出规则），其余三类的 recall
-    在各 k 下相同，仍按 k 重复记录以保持矩阵形状。
+    mad_ks 传多个 k 时一次注入、mad_jump 按 k 各评一轮。四类注入里只有
+    joint_limit 的表观查全随 k 变化（2026-12-06 全库实测 50 → 37，共
+    101 例；来自底片固有 mad_jump 报警带来的自动命中，见模块说明里的
+    口径问题）；drift 由骨长规则按位置漂移检出，时间戳两类由时间戳规则
+    检出，三者与 k 无关，仍按 k 重复记录以保持矩阵形状。
 
     误报定义：未命中任何注入真值且无法被底片基线 findings 解释的
     finding（底片自身动态的标记不算误报——真实数据永远有基线 findings）。

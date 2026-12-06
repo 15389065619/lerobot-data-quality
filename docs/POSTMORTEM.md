@@ -414,6 +414,7 @@ max|x − median| ≥ span/2
 - `MAD/span ≈ 5e-3` 的双峰手指通道仍会被标（约 2 万帧×关节）；全局
   median/MAD 无法描述"两个保持姿态"，需改差分/局部窗口判据，独立跟进。
 - `reports/gait/lafan1_calibration.json` 的基线率仍由旧口径生成，需重跑校准。
+  → 已于 2026-12-06 处理：按现行规则重跑，各文件 `_provenance` 里带生成日期与规则版本。
 - `rest_rotations` 的来源（SOMA skeleton BVH 首帧）与 G1 29DOF CSV 的
   通道映射适配器尚未接入，留待 Gated 权限到位后处理。
 
@@ -479,6 +480,8 @@ max|x − median| ≥ span/2
   （全局 MAD/span≈0.0055），后续可加"最小物理幅度"门限（如 1°）过滤。
 - `reports/gait/lafan1_calibration.json` 的 `baseline_rate_per_1k` 仍是
   旧口径，本次全量数据可直接用于重校准，但需同步更新 tier2 的静态断言。
+  → 已于 2026-12-06 处理：重跑后各类为 0.66–4.37/千，与上面 216,925 次命中的
+  逐类统计一致；`test_profile_params_carry_calibrated_baseline` 改为 1.49。
 
 ### 教训
 
