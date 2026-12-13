@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-493%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-529%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -110,6 +110,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | 真实数据集编号错位（behavior1k，14 GB / 200 ep） | 修复前 200/200 error、建议删光；自动对齐后保留 195 / 复核 5 / 剔除 0 |
 | Kaggle A/B（SmolVLA） | 最小修复臂 A 显著优于完整清洗臂 B′：−0.021（t=−5.45），multi-seed −0.0199 ± 0.0023，DiD −0.046（t=−3.76），详见 [results.md](evaluation/kaggle_ab/results.md) |
 | 光捕（gait_unit） | LAFAN1 77 段校准 + 385 次注入基准：时间戳类查全 95–100%、漂移 90%、joint_limit 37–50%（约一半为自动命中）；LAFAN1 校准带不能直接迁移到厂商重定向数据 |
+| 成功标签审计（droid_100 / pusht） | droid_100：保留档 45/45 成功、复核档 36/54、剔除档 0/1；pusht 导出的 `next.success` 全为 False，判为标签退化，不计算成功率。见 [badcase_success_audit.md](reports/badcase_success_audit.md) |
 
 点云、并发、容错续传、19 个数据集审计与已知边界见 [docs/EVAL.md](docs/EVAL.md)。清洗收益只报可复现的代理指标，不声称精度提升。
 
@@ -118,13 +119,14 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | 能力 | 说明 |
 |---|---|
 | 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗；不可修复帧用同 episode 最近好帧占位，保持与视频、state 行对齐 |
-| 数据源适配 | `adapters/`：ROS Bag（`.bag` / rosbag2 / `.mcap`，`pip install lerobot-data-quality[rosbag]`）、FZMotion 动捕 CSV、MotionDecode G1 轨迹 CSV |
+| 数据源适配 | `adapters/`：ROS Bag（`.bag` / rosbag2 / `.mcap`，`pip install lerobot-data-quality[rosbag]`）、FZMotion 动捕 CSV、MotionDecode G1 轨迹 CSV；C3D → marker 长表（`verticals.gait_unit.c3d_to_csv`，`pip install lerobot-data-quality[c3d]`） |
 | 光捕第二产线 | `verticals/gait_unit/`：两级 IR、三层 Tier 规则，LAFAN1 全库校准；`lerobot-data-quality-bvh` 可直接扫描 BVH 目录出质检报告 |
 | Web Dashboard | `python ui/dashboard_server.py --dataset_path ... --output_dir ... --open`，按档位过滤、多维曲线、视频拖动预览 |
 | 训练前预检 | `precheck(path, strict=True)` 只读拦截，有 drop 级 episode 抛 `DirtyDatasetError` |
 | 版本管理 | `python -m pipeline.versions commit / restore / log / diff`，内容寻址快照，回滚默认 dry-run |
 | 修复策略学习 | `python -m pipeline.tuning` 按人工复核率给出 YAML patch，人工评审后才合并 |
 | 回流接入 | `python -m pipeline.ingest --inbox ./inbox --work ./ingest_work`：一批一目录，内容指纹幂等，accepted / needs_review / rejected / failed 状态机，坏批不阻断 |
+| 数据飞轮 | 批次可带 `flywheel.json`（轮次 / 策略版本 / 采集模式 / 被纠正对象），每轮产出 `flywheel_report.json`，卡片与版本快照可绑定轮次 |
 
 ## 常用命令
 
@@ -153,6 +155,8 @@ python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --retry-failed
 
 每批跑一次只读质检（默认跳过清洗与出图），按 `accepted / needs_review / rejected / failed` 写队列指针，`ingest_ledger.jsonl` 为 append-only 记录。批次指纹保证重复投递不重跑；坏批不阻断后续批，有失败批时退出码 6。accepted 只产清单与报告，不物理合并数据——合并交给官方 `lerobot-edit-dataset`。
 
+想记录「这批数据属于哪一轮、喂给哪版策略」时，加 `--round r1 --policy-version v3 --collection-mode teleop`，或在批次根目录放 `flywheel.json`（批内优先）。每轮结束会写 `flywheel_report.json`，包含本轮构成、被纠正清单与相对上一轮的增量；详情与 5 分钟演示、Linux 定时部署见 [docs/FLYWHEEL.md](docs/FLYWHEEL.md)。
+
 ### BVH 光捕数据集质检
 
 递归扫描目录下所有 `*.bvh`，解析骨骼层级与逐帧运动，跑骨架/空间规则并输出 JSON：
@@ -171,11 +175,40 @@ lerobot-data-quality-bvh \
 - 退出码：`0` 干净、`6` 有 findings/结构错误/解析失败、`2` 目录或参数错误；`--allow-findings` 只让解析错误报红
 - 真实干净数据自身会有基线 findings（步态拐点、摆动期），报告只留证据，处置交给 policy/人
 
+### C3D（原始 marker）数据质检
+
+光捕第二产线的「真脏数据」入口。C3D 转成 marker 长表后直接走现有质检链路：
+
+```bash
+pip install -e ".[c3d]"
+python -m verticals.gait_unit.c3d_to_csv \
+  --source data/external/<c3d目录> --out data/external/<c3d目录>_csv
+python -m verticals.gait_unit.report \
+  --source data/external/<c3d目录>_csv --out reports/gait/marker_report.json
+```
+
+- 转换只做格式搬运：C3D 未标记点（residual = −1）**保留为 NaN，不插值**——遮挡本身就是要查的缺陷，补点等于质检前先把脏洗掉
+- 输出 `timestamp,marker_id,x,y,z` 长表，marker 按 id 排序成 `marker_000…`；因此**空间规则跳过**（无足端语义），点级规则（`marker_dropout` / `marker_jump`）生效
+- 转换时打印每文件缺失率：低于 1% 通常说明被 gap-fill 过，不满足「原始脏数据」；临床数据单 marker 缺失率常见 5–20%
+- 数据不进仓库：`data/` 已在 `.gitignore`，公开临床集多带许可限制
+
+公开数据源（按「自带缺陷」排序）：
+
+| 数据集 | 内容 | 获取 |
+|---|---|---|
+| SCAI-SCI Gait（PhysioNet） | 300 个 C3D，20 marker，脊髓损伤患者步行 | 免费，需 PhysioNet 账号 + CITI 培训 |
+| BioCV（Bath） | marker 轨迹 + 官方缺失记录 `markerNotes.tar` | 填申请即得 |
+| 髋关节置换 137 例（Scientific Data） | 术后患者日常动作 C3D | 论文通常附 figshare 直链 |
+| c3d.org 样例 | 450 帧 × 26 marker，自带 1.93% 遮挡 | 直接下载，用于烟测 |
+
+> 在 11 个 c3d.org 样例上冒烟：3 条 clip 报出 `marker_dropout` 12 处、`marker_jump` 45 处。
+> 该路径同时暴露并修复了 `rule_marker_jump` 在带 NaN 输入下的掩码长度错误（合成数据无遮挡时不可见）。
+
 开发与测试：
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 493 passed
+python -m pytest tests      # 562 passed
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
@@ -184,8 +217,10 @@ CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%�
 
 | 文档 | 内容 |
 |---|---|
+| [docs/START_HERE.md](docs/START_HERE.md) | **入门唯一必读**：五个概念、一次运行的八步、四档处置、三个关键产物 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计、权衡、编号对齐案例；§7 附全部规则与 Schema 契约 |
 | [docs/EVAL.md](docs/EVAL.md) | 全量实测记录、故障注入表、已知边界 |
+| [docs/FLYWHEEL.md](docs/FLYWHEEL.md) | 飞轮元数据、5 分钟演示脚本、Linux 定时部署 |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | 与同生态质检工具的逐项对照与选型建议 |
 | [docs/POSTMORTEM.md](docs/POSTMORTEM.md) | 四次判定错误复盘（现象 → 证伪 → 修复 → 防回归） |
 | [docs/RUN_OMX_SENTRY_1.md](docs/RUN_OMX_SENTRY_1.md) | 真实数据集 omx_sentry_1 从导入到验收的完整现场 |

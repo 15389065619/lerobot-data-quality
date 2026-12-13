@@ -20,7 +20,8 @@
 否则跳过空间规则并在报告里留痕——不猜、不硬跑。
 
 退出码：0 无 findings / 结构错误 / 解析错误；6 存在以上任一；2 参数错误。
-规则阈值第一版用函数默认值，不做自动分档。
+空间层阈值按动作类别档位取（profiles.resolve_profile），默认档为
+接触 5cm + 竖直速度门 0.15m/s + 5 帧去抖；walk 档收紧到 2cm。
 
 注意：真实干净数据自身也会有基线 findings（步态拐点被判跳变、摆动期
 被判打滑等），报告只留证据，不做处置；基准评测里这些基线会被排除。
@@ -37,7 +38,9 @@ from pathlib import Path
 import numpy as np
 
 from verticals.gait_unit.adapters import parse_bvh
+from verticals.gait_unit.intervals import summarize_rule_intervals
 from verticals.gait_unit.ir import GaitClip, validate_clip
+from verticals.gait_unit.profiles import profile_params, resolve_profile
 from verticals.gait_unit.qc_rules.skeleton_rules import (
     rule_bone_length_drift,
     rule_joint_rotation_limit,
@@ -81,20 +84,31 @@ def resolve_feet(clip: GaitClip,
 
 def analyze_file(path: Path, *, scale: float, up_axis: str,
                  feet: tuple[str, ...] | None,
-                 ground_z: float | None) -> dict:
+                 ground_z: float | None,
+                 interval_gap: int = 2,
+                 interval_min_len: int = 1) -> dict:
     """单文件质检。解析失败由调用方兜底成 error 条目。"""
     clip = parse_bvh(path, scale=scale, up_axis=up_axis)
+    profile = resolve_profile(path)
+    params = profile_params(profile)
     findings: dict[str, list[dict]] = {
         "timestamp_gaps": rule_timestamp_gaps(clip),
         "timestamp_duplicates": rule_timestamp_duplicates(clip),
         "joint_rotation_limit": rule_joint_rotation_limit(clip),
-        "bone_length_drift": rule_bone_length_drift(clip),
+        "bone_length_drift": rule_bone_length_drift(
+            clip, min_length_m=params["bone_length_min_m"]),
     }
 
     notes: list[str] = []
     used_feet = resolve_feet(clip, feet)
     if used_feet:
-        findings["foot_skating"] = rule_foot_skating(clip, foot_names=used_feet)
+        findings["foot_skating"] = rule_foot_skating(
+            clip, foot_names=used_feet,
+            h_max=params["contact_h_max"],
+            speed_max=params["skating_speed_max"],
+            contact_vertical_speed_max=params["contact_vertical_speed_max"],
+            min_contact_frames=params["skating_min_contact_frames"],
+        )
         findings["flight_phase"] = rule_flight_phase(clip, foot_names=used_feet)
         if ground_z is not None:
             findings["ground_penetration"] = rule_ground_penetration(
@@ -108,11 +122,15 @@ def analyze_file(path: Path, *, scale: float, up_axis: str,
         "fps": round(clip.fps, 6),
         "n_frames": clip.n_frames,
         "n_joints": clip.n_joints,
+        "profile": profile,
         "feet": list(used_feet) if used_feet else None,
         "source": clip.source,
         "structural_issues": validate_clip(clip),
         "findings": findings,
         "n_findings": {rule: len(items) for rule, items in findings.items()},
+        "rule_intervals": summarize_rule_intervals(
+            findings, n_frames=clip.n_frames,
+            gap_tolerance=interval_gap, min_length=interval_min_len),
         "notes": notes,
     }
 
@@ -121,7 +139,9 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
                    scale: float = 1.0, up_axis: str = "y",
                    feet: tuple[str, ...] | None = None,
                    ground_z: float | None = None,
-                   max_files: int | None = None) -> dict:
+                   max_files: int | None = None,
+                   interval_gap: int = 2,
+                   interval_min_len: int = 1) -> dict:
     """目录级 BVH 质检：返回汇总 dict 并写出 JSON。"""
     source_dir = Path(source_dir)
     if not source_dir.is_dir():
@@ -138,7 +158,8 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
     for path in files:
         try:
             episodes.append(analyze_file(
-                path, scale=scale, up_axis=up_axis, feet=feet, ground_z=ground_z))
+                path, scale=scale, up_axis=up_axis, feet=feet, ground_z=ground_z,
+                interval_gap=interval_gap, interval_min_len=interval_min_len))
             LOG.info("质检 %s：%d 帧 × %d 关节",
                      path.name, episodes[-1]["n_frames"], episodes[-1]["n_joints"])
         except Exception as exc:                      # 单文件失败不拖垮整批
@@ -146,6 +167,7 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
             LOG.warning("解析失败 %s: %r", path.name, exc)
 
     summary: Counter[str] = Counter()
+    summary_intervals: Counter[str] = Counter()
     n_errors = 0
     for ep in episodes:
         if "error" in ep:
@@ -156,6 +178,8 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
                 summary[rule] += len(items)
         if ep["structural_issues"]:
             summary["structural_issues"] += len(ep["structural_issues"])
+        for rule, info in ep.get("rule_intervals", {}).items():
+            summary_intervals[rule] += int(info["n_intervals"])
 
     report = {
         "source_dir": str(source_dir),
@@ -166,6 +190,7 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
         "n_episodes": len(episodes),
         "n_errors": n_errors,
         "summary_findings_by_rule": dict(sorted(summary.items())),
+        "summary_intervals_by_rule": dict(sorted(summary_intervals.items())),
         "episodes": episodes,
     }
 
@@ -203,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ground-z", type=float, default=None,
                     help="世界系地面高度；不传则跳过穿地规则")
     ap.add_argument("--max-files", type=int, default=None)
+    ap.add_argument("--interval-gap", type=int, default=2,
+                    help="区间合并容差（帧）：间隔 ≤ 该值的两段报警合并，默认 2")
+    ap.add_argument("--interval-min-len", type=int, default=1,
+                    help="合并后最短区间帧数，默认 1（不过滤）")
     ap.add_argument("--allow-findings", action="store_true",
                     help="有 findings 也返回 0（解析错误仍然 6）")
     args = ap.parse_args(argv)
@@ -214,7 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = run_bvh_report(
             args.source, args.out, scale=args.scale, up_axis=args.up_axis,
-            feet=feet, ground_z=args.ground_z, max_files=args.max_files)
+            feet=feet, ground_z=args.ground_z, max_files=args.max_files,
+            interval_gap=args.interval_gap,
+            interval_min_len=args.interval_min_len)
     except FileNotFoundError as exc:
         print(f"错误: {exc}")
         return EXIT_USAGE

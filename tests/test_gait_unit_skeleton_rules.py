@@ -110,6 +110,23 @@ def test_bone_length_drift_finds_subtree_drift():
     assert rule_bone_length_drift(clip, tol_rel=0.02) == []
 
 
+def test_bone_length_floor_skips_millimetre_bones():
+    """毫米级末端骨的相对漂移是数值噪声，不应报成骨长漂移。"""
+    clip = make_clean_clip(seconds=2.0)
+    foot = clip.joint_names.index("FootL")
+    shank = clip.joint_names.index("ShankL")
+    jitter = np.array([0.0, 0.0006] * (clip.n_frames // 2), dtype=float)
+    tiny = clip.copy()
+    tiny.positions[:, foot, :] = tiny.positions[:, shank, :] + np.stack(
+        [0.002 + jitter, np.zeros_like(jitter), np.zeros_like(jitter)], axis=1)
+
+    flagged = rule_bone_length_drift(tiny, tol_rel=0.02, min_length_m=0.0)
+    assert any("FootL" in f["bone"] for f in flagged), "无下限时应报出来"
+
+    quiet = rule_bone_length_drift(tiny, tol_rel=0.02, min_length_m=0.01)
+    assert not [f for f in quiet if f.get("bone")], "1cm 下限应把毫米骨跳过"
+
+
 def test_skeleton_rules_clean_clip_all_quiet():
     clip = make_clean_clip(seconds=10.0)
     assert rule_timestamp_gaps(clip) == []

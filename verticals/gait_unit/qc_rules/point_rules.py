@@ -76,7 +76,7 @@ def rule_marker_jump(clip: GaitClip, k: float = 8.0) -> list[dict]:
         z = np.zeros(T - 1)
         z[valid] = np.abs(step[valid] - med) / (_MAD_SCALE * mad)
         flags = np.zeros(T - 1, dtype=bool)
-        flags[valid] = z > k
+        flags[valid] = z[valid] > k
         runs = _runs(flags)
         if runs:
             findings.append({"rule": "marker_jump", "marker": name, "k": k,

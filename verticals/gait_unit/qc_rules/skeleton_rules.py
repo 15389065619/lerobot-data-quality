@@ -148,24 +148,31 @@ def rule_joint_rotation_limit(clip: GaitClip, max_deg: float = 170.0,
     return findings
 
 
-def rule_bone_length_drift(clip: GaitClip, tol_rel: float = 0.02) -> list[dict]:
+def rule_bone_length_drift(clip: GaitClip, tol_rel: float = 0.02,
+                           min_length_m: float = 0.01) -> list[dict]:
     """骨长漂移：任一骨骼的长度偏离自身中位数超过 tol_rel（相对）的帧段。
 
     局部漂移（骨架一部分被拖走）会拉长/压短跨区域的骨长——刚体被破坏
     的直接证据。注意：全局漂移（整体平移）骨长不变，此规则抓不到。
     需要 clip.parents（层级），缺失时如实跳过。
+
+    min_length_m：中位长度低于该值的骨直接跳过。相对容差在近零长度上
+    会把数值噪声放大成巨幅漂移——LAFAN1 实测出现过 max_dev=1.91（191%）
+    的假警，来自毫米级末端骨。1cm 是「真实骨段」的下限。
     """
     if clip.parents is None:
         return [{"rule": "bone_length_drift", "skipped": True,
                  "reason": "clip 无层级（parents=None），骨长规则不适用"}]
     findings = []
+    measured = 0
     for bone, seq in bone_lengths(clip).items():
         valid = np.isfinite(seq)
         if valid.sum() < 3:
             continue
         med = float(np.median(seq[valid]))
-        if med <= 0:
-            continue
+        if med < min_length_m:
+            continue                      # 近零长度：相对漂移不可测
+        measured += 1
         dev = np.abs(seq - med) / med
         flags = valid & (dev > tol_rel)
         runs = _runs(flags)
@@ -176,4 +183,7 @@ def rule_bone_length_drift(clip: GaitClip, tol_rel: float = 0.02) -> list[dict]:
                 "max_dev": round(float(dev[valid].max()), 4),
                 "runs": runs, "n_frames": int(flags.sum()),
             })
+    if measured == 0:
+        return [{"rule": "bone_length_drift", "skipped": True,
+                 "reason": f"所有骨中位长度 < {min_length_m}m，相对漂移不可测"}]
     return findings

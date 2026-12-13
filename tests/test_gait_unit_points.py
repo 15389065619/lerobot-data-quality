@@ -53,3 +53,25 @@ def test_marker_jump_finds_injected_spike():
     assert m2[0]["max_z"] > 8.0
     # m0 匀速直线：无跳变
     assert all(f["marker"] != "marker_000" for f in findings)
+
+
+def test_marker_jump_handles_nan_gaps():
+    """真实 C3D 有遮挡缺测：跳跃规则必须在「带 NaN 且 MAD>0」时正常工作。
+
+    回归用例：曾经写成 flags[valid] = z > k（右侧是全长数组），
+    一遇到 NaN 就抛 NumPy 掩码长度错误；线性匀速数据因 MAD=0 提前
+    跳过，把问题藏住了。
+    """
+    T = 200
+    rng = np.random.default_rng(7)
+    pos = np.zeros((T, 1, 3))
+    pos[:, 0, 0] = np.linspace(0, 2, T) + rng.normal(0, 0.002, T)
+    pos[50:80, 0, :] = np.nan
+    clip = GaitClip(fps=30.0, timestamps=np.arange(T, dtype=np.float64) / 30.0,
+                    joint_names=("marker_000",), positions=pos,
+                    parents=None, rotations=None,
+                    source={"source": "synthetic_points"})
+    findings = rule_marker_jump(clip, k=8.0)
+    assert isinstance(findings, list)
+    # 复位处的步长不参与统计，不应被误报
+    assert all(f["marker"] == "marker_000" for f in findings)

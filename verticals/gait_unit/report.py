@@ -33,6 +33,7 @@ from verticals.gait_unit.adapters import (
     load_fzmotion_points,
     load_motiondecode_csv,
 )
+from verticals.gait_unit.intervals import summarize_rule_intervals
 from verticals.gait_unit.ir import validate_clip
 from verticals.gait_unit.kinematics import fk_motion_clip, load_skeleton
 from verticals.gait_unit.limits import load_g1_limits
@@ -78,7 +79,9 @@ def _classify(path: Path) -> str:
     return "unknown"
 
 
-def _report_motion(path: Path, urdf: Path | None, limits: dict | None) -> dict:
+def _report_motion(path: Path, urdf: Path | None, limits: dict | None, *,
+                   interval_gap: int = 2,
+                   interval_min_len: int = 1) -> dict:
     entry: dict = {"file": str(path), "kind": "motiondecode"}
     clip = load_motiondecode_csv(path)
     entry["n_frames"], entry["n_channels"] = clip.n_frames, clip.n_channels
@@ -101,9 +104,20 @@ def _report_motion(path: Path, urdf: Path | None, limits: dict | None) -> dict:
         gait = fk_motion_clip(clip, spec)
         issues_fk = validate_clip(gait)
         entry["structural_issues"] += issues_fk
-        findings["foot_skating"] = rule_foot_skating(gait, DEFAULT_FEET)
+        findings["foot_skating"] = rule_foot_skating(
+            gait, DEFAULT_FEET,
+            h_max=params["contact_h_max"],
+            speed_max=params["skating_speed_max"],
+            contact_vertical_speed_max=params["contact_vertical_speed_max"],
+            min_contact_frames=params["skating_min_contact_frames"],
+        )
         findings["flight_phase"] = rule_flight_phase(gait, DEFAULT_FEET)
-        contact = compute_foot_contact(gait, DEFAULT_FEET)
+        contact = compute_foot_contact(
+            gait, DEFAULT_FEET,
+            h_max=params["contact_h_max"],
+            vertical_speed_max=params["contact_vertical_speed_max"],
+            min_frames=params["skating_min_contact_frames"],
+        )
         entry["contact_ratio"] = {name: round(float(c.mean()), 4)
                                   for name, c in contact["contact"].items()}
     else:
@@ -111,10 +125,14 @@ def _report_motion(path: Path, urdf: Path | None, limits: dict | None) -> dict:
                                 "reason": f"URDF 不存在: {urdf}"}]
     entry["findings"] = findings
     entry["n_findings"] = {k: len(v) for k, v in findings.items()}
+    entry["rule_intervals"] = summarize_rule_intervals(
+        findings, n_frames=clip.n_frames,
+        gap_tolerance=interval_gap, min_length=interval_min_len)
     return entry
 
 
-def _report_points(path: Path) -> dict:
+def _report_points(path: Path, *, interval_gap: int = 2,
+                   interval_min_len: int = 1) -> dict:
     entry: dict = {"file": str(path), "kind": "fzmotion_points"}
     clip = load_fzmotion_points(path)
     entry["n_frames"] = clip.n_frames
@@ -124,12 +142,17 @@ def _report_points(path: Path) -> dict:
                 "marker_jump": rule_marker_jump(clip)}
     entry["findings"] = findings
     entry["n_findings"] = {k: len(v) for k, v in findings.items()}
+    entry["rule_intervals"] = summarize_rule_intervals(
+        findings, n_frames=clip.n_frames,
+        gap_tolerance=interval_gap, min_length=interval_min_len)
     return entry
 
 
 def run_gait_report(source_dir: str | Path, out_path: str | Path,
                     urdf: Path | None = None, limits_path: Path | None = None,
-                    max_files: int | None = None) -> dict:
+                    max_files: int | None = None, *,
+                    interval_gap: int = 2,
+                    interval_min_len: int = 1) -> dict:
     """目录级批量 QC。返回汇总 dict 并写出 JSON。"""
     source_dir = Path(source_dir)
     if not source_dir.is_dir():
@@ -149,9 +172,13 @@ def run_gait_report(source_dir: str | Path, out_path: str | Path,
         kind = _classify(path)
         try:
             if kind == "motiondecode":
-                episodes.append(_report_motion(path, urdf_path, limits))
+                episodes.append(_report_motion(
+                    path, urdf_path, limits,
+                    interval_gap=interval_gap, interval_min_len=interval_min_len))
             elif kind == "fzmotion_points":
-                episodes.append(_report_points(path))
+                episodes.append(_report_points(
+                    path, interval_gap=interval_gap,
+                    interval_min_len=interval_min_len))
             else:
                 skipped.append({"file": str(path), "kind": kind})
         except Exception as exc:                      # 单文件失败不拖垮整批
@@ -159,9 +186,13 @@ def run_gait_report(source_dir: str | Path, out_path: str | Path,
                              "error": repr(exc)[:500]})
 
     summary: dict[str, int] = {}
+    summary_intervals: dict[str, int] = {}
     for ep in episodes:
         for rule, n in ep.get("n_findings", {}).items():
             summary[rule] = summary.get(rule, 0) + int(n)
+        for rule, info in ep.get("rule_intervals", {}).items():
+            summary_intervals[rule] = (summary_intervals.get(rule, 0)
+                                       + int(info["n_intervals"]))
 
     report = {
         "source_dir": str(source_dir),
@@ -169,6 +200,7 @@ def run_gait_report(source_dir: str | Path, out_path: str | Path,
         "n_episodes": len(episodes),
         "n_skipped": len(skipped),
         "summary_findings_by_rule": summary,
+        "summary_intervals_by_rule": dict(sorted(summary_intervals.items())),
         "episodes": episodes,
         "skipped": skipped,
     }
@@ -187,11 +219,17 @@ def main() -> int:
     ap.add_argument("--urdf", default=str(DEFAULT_URDF), help="G1 URDF 路径")
     ap.add_argument("--limits", default=str(DEFAULT_LIMITS), help="G1 限位表 JSON")
     ap.add_argument("--max-files", type=int, default=None)
+    ap.add_argument("--interval-gap", type=int, default=2,
+                    help="区间合并容差（帧）：间隔 ≤ 该值的两段报警合并，默认 2")
+    ap.add_argument("--interval-min-len", type=int, default=1,
+                    help="合并后最短区间帧数，默认 1（不过滤）")
     args = ap.parse_args()
     report = run_gait_report(args.source, args.out,
                              urdf=Path(args.urdf) if args.urdf else None,
                              limits_path=Path(args.limits) if args.limits else None,
-                             max_files=args.max_files)
+                             max_files=args.max_files,
+                             interval_gap=args.interval_gap,
+                             interval_min_len=args.interval_min_len)
     print(json.dumps(report["summary_findings_by_rule"], ensure_ascii=False, indent=2))
     print(f"报告: {args.out}")
     return 0

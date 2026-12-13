@@ -44,12 +44,28 @@ BUILT_IN_PROFILES: dict[str, dict] = {
     "default": {
         "mad_jump_k": 6.0,
         "mad_jump_skip_channel_patterns": [],
+        # 空间层：接触 = 高度 ≤ ground + contact_h_max，且 |竖直速度| ≤
+        # contact_vertical_speed_max；打滑 = 接触帧水平速度 >
+        # skating_speed_max。纯高度阈值会把摆动期贴地的快脚算成接触，
+        # 导致打滑段数虚高（LAFAN1 实测 walk1 434 → 98，walk 档）。
+        "contact_h_max": 0.05,
+        "contact_vertical_speed_max": 0.15,
+        "skating_speed_max": 0.4,
+        "skating_min_contact_frames": 5,
+        # 骨长相对容差的绝对下限：低于 1cm 的骨段跳过，避免毫米级末端骨
+        # 把数值噪声放大成 191% 这类假警（LAFAN1 实测）。
+        "bone_length_min_m": 0.01,
     },
     "high_dynamic": {
         # MotionDecode High_Dynamic 路径：跳过被动作支配的 root_pos 通道
         "mad_jump_k": 10.0,
         "mad_jump_skip_channel_patterns": ["root_pos_*"],
     },
+    # 走路抬脚高度低，5cm 会把摆动期整段圈进接触，收紧到 2cm
+    "walk": {"contact_h_max": 0.02},
+    "run": {"contact_h_max": 0.05},
+    "sprint": {"contact_h_max": 0.05},
+    "jumps": {"contact_h_max": 0.05},
 }
 
 # 类别关键词 → 档位（首个命中生效；顺序即优先级）
@@ -120,8 +136,13 @@ def resolve_profile(path: str | Path) -> str:
 
 
 def profile_params(name: str) -> dict:
-    """取档位参数；附该类别在 LAFAN1 校准下的本底报警率（k=6，若已知）。"""
-    params = dict(BUILT_IN_PROFILES.get(name, BUILT_IN_PROFILES["default"]))
+    """取档位参数；附该类别在 LAFAN1 校准下的本底报警率（k=6，若已知）。
+
+    以 default 为基底再覆盖类别差异——类别档只写自己改的键，
+    避免漏写 mad_jump_k 之类的公共参数。
+    """
+    params = dict(BUILT_IN_PROFILES["default"])
+    params.update(BUILT_IN_PROFILES.get(name, {}))
     baselines = calibrated_baselines()
     if name in baselines:
         params["baseline_rate_per_1k"] = baselines[name]

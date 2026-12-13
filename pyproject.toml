@@ -30,6 +30,10 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0"]
 hf = ["huggingface_hub>=0.23"]   # 仅 tools/publish_demo_to_hf.py 需要，发布演示数据集时安装
 rosbag = ["rosbags>=0.9"]        # 仅 ROS Bag 适配器（adapters.rosbag）需要；
                                  # 纯 Python 解析库，不引入 ROS 环境。安装：pip install lerobot-data-quality[rosbag]
+viz = ["rerun-sdk>=0.20"]        # 仅 Rerun 回放（verticals.gait_unit.viewer）需要；
+                                 # 可选依赖，不装不影响质检链路。安装：pip install lerobot-data-quality[viz]
+c3d = ["c3d>=0.4"]               # 仅 C3D → marker 长表转换（verticals.gait_unit.c3d_to_csv）
+                                 # 需要；不装不影响其它链路。安装：pip install lerobot-data-quality[c3d]
 
 [project.urls]
 Homepage = "https://github.com/15389065619/lerobot-data-quality"
@@ -44,6 +48,7 @@ lerobot-data-quality-tune = "pipeline.tuning:main"
 lerobot-data-quality-dashboard = "ui.dashboard_server:main"
 lerobot-data-quality-ingest = "pipeline.ingest:main"
 lerobot-data-quality-bvh = "verticals.gait_unit.bvh_report:main"
+lerobot-data-quality-view = "verticals.gait_unit.viewer:main"
 
 # 覆盖率门槛只升不降；当前门槛低于本机基线，留出跨平台差异余量
 [tool.coverage.run]
