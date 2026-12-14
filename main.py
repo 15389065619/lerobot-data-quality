@@ -101,7 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--streaming", action="store_true",
                    help="流式模式：按 parquet 文件分片扫描，不把整张逐帧表读进内存（大数据集用；暂不支持清洗）")
     p.add_argument("--workers", type=int, default=1,
-                   help="多进程并发数（episode 质检与点云扫描；worker 不写盘，结果由主进程归并）")
+                   help="多进程并发数（episode 质检、点云扫描、点云清洗；点云清洗的落盘仍由主进程原子替换）")
     p.add_argument("--verbose", "-v", action="store_true", help="输出 DEBUG 日志")
     return p
 
@@ -494,6 +494,7 @@ def main(argv: list[str] | None = None) -> int:
                 pc_source_root, pc_validation, pc_decisions, output_dir,
                 feature_key=pc_validation.feature_key,
                 target_root=str(pc_source_root) if pc_patch_in_place else None,
+                workers=args.workers,
             )
             pc_clean_dict = pc_cleaning.to_dict()
             save_intermediate(output_dir, "07_pointcloud_cleaning.json", pc_clean_dict)

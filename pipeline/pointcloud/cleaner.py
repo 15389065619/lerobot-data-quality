@@ -22,6 +22,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ..config import cfg_get
+from ..parallel import run_pool
 from .context import PointCloudContext, rebuild_context
 from .rules import duplicate_ratio, outlier_mask
 from .types import (
@@ -56,11 +57,15 @@ def clean_pointclouds(
     feature_key: str | None = None,
     target_root: str | Path | None = None,
     overwrite: bool = True,
+    workers: int = 1,
 ) -> PointCloudCleaningResult:
     """把修复结果写回数据集。
 
     - target_root 指向主清洗器产出的 cleaned_dataset 时，直接原地修补它的 parquet；
-    - 未指定时输出到 <output_dir>/pointcloud_cleaned（复制 meta，不含视频）。
+    - 未指定时输出到 <output_dir>/pointcloud_cleaned（复制 meta，不含视频）；
+    - workers>1 时按 parquet 分片并发：每个分片只依赖同文件内上一好帧，
+      因此分片之间无共享状态，结论与串行逐位一致；子进程只写 .tmp，
+      原子替换统一放在主进程完成。
     """
     src_root = Path(root).expanduser().resolve()
     out_dir = Path(output_dir).expanduser().resolve()
@@ -100,104 +105,29 @@ def clean_pointclouds(
         kept_frames=validation.total_frames - len(repaired) - len(held),
     )
     batch_size = max(1, int(cfg_get(validation.config, "pointcloud.batch_size", 256)))
-    added_points = 0
-    removed_points = 0
+    state = {
+        "src_root": src_root, "dst_root": dst_root, "key": key,
+        "same_tree": same_tree, "ctx": ctx, "batch_size": batch_size,
+    }
+    # 只把「本文件涉及的帧决策」带进任务：全量 decisions 在百万帧数据集上
+    # 直接 pickle 给子进程会拖垮启动与内存，而每个分片只需要自己那部分
+    jobs = [
+        (i, str(path), _file_decisions(path, decisions),
+         str(dst_root / path.relative_to(src_root)))
+        for i, path in enumerate(files)
+    ]
 
-    for src_path in files:
-        try:
-            pf = pq.ParquetFile(src_path)
-            names = pf.schema_arrow.names
-            dst_path = dst_root / src_path.relative_to(src_root)
-            if key not in names or "episode_index" not in names or "frame_index" not in names:
-                # 不重写也要原样复制：standalone 输出必须保留全部分片，
-                # 否则「缺点云列」的文件在产物里静默消失，下游拿到的数据不完整。
-                warning = f"{src_path.name} 缺少点云/索引列，跳过"
-                if not same_tree:
-                    try:
-                        dst_path.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(src_path, dst_path)
-                        warning += "（已原样复制到输出）"
-                    except OSError as copy_exc:
-                        warning += f"（原样复制失败: {copy_exc}）"
-                result.warnings.append(warning)
-                continue
-            dst_path.parent.mkdir(parents=True, exist_ok=True)
-            if same_tree:
-                tmp_path = dst_path.with_name(dst_path.name + ".tmp")
-                tmp_path.unlink(missing_ok=True)
-            else:
-                tmp_path = dst_path
+    if workers > 1 and len(jobs) > 1:
+        outcomes = list(run_pool(
+            jobs, _clean_file_worker, state, workers,
+            desc="点云清洗", unit="file", initializer=_init_clean_worker,
+        ))
+        outcomes.sort(key=lambda out: out["index"])   # 按文件序落盘，结果与串行一致
+    else:
+        outcomes = [_clean_file_worker(job, state) for job in jobs]
 
-            col_index = pf.schema_arrow.get_field_index(key)
-            field = pf.schema_arrow.field(col_index)
-            writer = pq.ParquetWriter(tmp_path, pf.schema_arrow)
-            last_good: dict[int, np.ndarray] = {}
-            try:
-                for batch in pf.iter_batches(batch_size=batch_size):
-                    data = batch.to_pydict()
-                    new_cells: list[Any] = []
-                    for ep, fi, cell in zip(data["episode_index"], data["frame_index"], data[key]):
-                        k = (int(ep), int(fi))
-                        pts = to_matrix(cell)
-                        if k in decisions and decisions[k].disposition == "repair":
-                            new_pts, removed, added = repair_frame(pts, decisions[k], ctx)
-                            if not new_pts.shape[0]:
-                                # 整帧点全被过滤（如 100% 越界——坏点比例上限不含
-                                # outside_ratio，整帧越界仍判 repair）：修不出任何点，
-                                # 退回 hold-last-good / 原值，避免写出 0 点空 cell
-                                # 破坏「修复后保持 N 点不变」的定长契约
-                                good = last_good.get(int(ep))
-                                new_pts = good if good is not None and good.shape[0] else pts
-                                removed = 0
-                                added = 0
-                                why = "使用同 episode 最近好帧占位" if new_pts is not pts else "保留原值"
-                                result.warnings.append(f"ep {ep} 帧 {fi} 修复后 0 点，{why}")
-                            else:
-                                last_good[int(ep)] = new_pts
-                            added_points += added
-                            removed_points += removed
-                            new_cells.append(to_nested(new_pts))
-                        elif k in decisions and decisions[k].disposition == "drop":
-                            good = last_good.get(int(ep))
-                            if good is None:
-                                new_cells.append(to_nested(pts))
-                                result.warnings.append(f"ep {ep} 帧 {fi} 之前没有可参考的好帧，保留原值")
-                            else:
-                                new_cells.append(to_nested(good))
-                                result.warnings.append(f"ep {ep} 帧 {fi} 不可修复，使用同 episode 最近好帧占位")
-                        else:
-                            # 空矩阵的 np.isfinite().all() 是空真——先判 size，
-                            # 否则 None/解析失败的 cell 会被当成「好帧」污染占位
-                            last_good[int(ep)] = (
-                                pts if pts.size and np.isfinite(pts).all()
-                                else last_good.get(int(ep), pts)
-                            )
-                            new_cells.append(to_nested(pts))
-                    icol = batch.schema.get_field_index(key)
-                    new_col = pa.array(new_cells, type=field.type)
-                    batch = batch.set_column(icol, field, new_col)
-                    writer.write_batch(batch)
-            finally:
-                writer.close()
-                pf.close()
-
-            if same_tree:
-                os.replace(tmp_path, dst_path)
-            LOG.info("点云清洗写入 %s", dst_path)
-        except Exception as exc:  # noqa: BLE001
-            LOG.error("点云清洗：文件损坏，原样保留并继续: %s -> %s", src_path.name, exc)
-            result.warnings.append(f"{src_path.name} 损坏，已原样保留: {exc}")
-            if not same_tree:
-                try:
-                    raw_dst = dst_root / src_path.relative_to(src_root)
-                    raw_dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(src_path, raw_dst)
-                except OSError as copy_exc:
-                    result.warnings.append(f"{src_path.name} 原样复制也失败: {copy_exc}")
-            continue
-
-    result.removed_points = removed_points
-    result.added_points = added_points
+    for outcome in outcomes:
+        _apply_clean_outcome(outcome, result)
     # meta 只在 standalone（自行建目录）时从源复制。patch 模式（target_root 指向
     # 主清洗器产出的 cleaned_dataset）下产物已有自己的 meta——主清洗器重建的
     # episodes（已删集不能写回）、重算的 stats.json；从脏源 copy_meta 会把它们
@@ -211,6 +141,166 @@ def clean_pointclouds(
     LOG.info("点云清洗完成：修复 %d 帧 / 占位 %d 帧 / 保留 %d 帧 -> %s",
              len(repaired), len(held), result.kept_frames, dst_root)
     return result
+
+
+_CLEAN_STATE: dict[str, Any] | None = None
+
+
+def _init_clean_worker(state: dict[str, Any]) -> None:
+    """子进程 initializer：清洗上下文与阈值每个进程只注入一次。"""
+    global _CLEAN_STATE
+    _CLEAN_STATE = state
+
+
+def _file_decisions(
+    path: Path, decisions: dict[FramesKey, PointCloudDecision]
+) -> dict[FramesKey, PointCloudDecision]:
+    """只读索引列取出该分片涉及的帧决策。
+
+    全量 decisions 在百万帧量级上直接 pickle 给子进程会拖垮启动与内存，
+    而每个分片只需要自己那部分；读两列 int 的代价可以忽略。
+    """
+    out: dict[FramesKey, PointCloudDecision] = {}
+    try:
+        pf = pq.ParquetFile(path)
+        for batch in pf.iter_batches(batch_size=8192, columns=["episode_index", "frame_index"]):
+            data = batch.to_pydict()
+            for ep, fi in zip(data["episode_index"], data["frame_index"]):
+                key = (int(ep), int(fi))
+                decision = decisions.get(key)
+                if decision is not None:
+                    out[key] = decision
+    except Exception:  # noqa: BLE001 - 损坏分片交给 worker 记录，不在这里中断
+        return {}
+    return out
+
+
+def _clean_file_worker(
+    job: tuple[int, str, dict[FramesKey, PointCloudDecision], str],
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """worker：清洗一个 parquet 分片并写 .tmp，落盘交给主进程原子替换。
+
+    hold-last-good 只依赖同文件内同 episode 的上一好帧（原实现就是每个文件
+    重置），所以分片之间互相独立，并发结果与串行逐位一致。
+    """
+    st = state or _CLEAN_STATE
+    if st is None:
+        raise RuntimeError("点云清洗 worker 未初始化")
+    index, src, file_decisions, dst = job
+    src_path, dst_path = Path(src), Path(dst)
+    key: str = st["key"]
+    ctx: PointCloudContext = st["ctx"]
+    batch_size: int = st["batch_size"]
+    same_tree: bool = st["same_tree"]
+    out: dict[str, Any] = {
+        "index": index, "file": src, "dst": dst, "tmp": None, "warnings": [],
+        "removed": 0, "added": 0, "copy": False, "missing": False, "error": None,
+    }
+    try:
+        pf = pq.ParquetFile(src_path)
+        names = pf.schema_arrow.names
+        if key not in names or "episode_index" not in names or "frame_index" not in names:
+            out["missing"] = True
+            out["copy"] = not same_tree
+            out["warnings"].append(f"{src_path.name} 缺少点云/索引列，跳过")
+            return out
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = dst_path.with_name(dst_path.name + ".tmp")
+        tmp_path.unlink(missing_ok=True)
+        out["tmp"] = str(tmp_path)
+
+        field = pf.schema_arrow.field(pf.schema_arrow.get_field_index(key))
+        writer = pq.ParquetWriter(tmp_path, pf.schema_arrow)
+        last_good: dict[int, np.ndarray] = {}
+        try:
+            for batch in pf.iter_batches(batch_size=batch_size):
+                data = batch.to_pydict()
+                new_cells: list[Any] = []
+                for ep, fi, cell in zip(data["episode_index"], data["frame_index"], data[key]):
+                    k = (int(ep), int(fi))
+                    decision = file_decisions.get(k)
+                    pts = to_matrix(cell)
+                    if decision is not None and decision.disposition == "repair":
+                        new_pts, removed, added = repair_frame(pts, decision, ctx)
+                        if not new_pts.shape[0]:
+                            # 整帧点全被过滤（如 100% 越界——坏点比例上限不含
+                            # outside_ratio，整帧越界仍判 repair）：修不出任何点，
+                            # 退回 hold-last-good / 原值，避免写出 0 点空 cell
+                            # 破坏「修复后保持 N 点不变」的定长契约
+                            good = last_good.get(int(ep))
+                            new_pts = good if good is not None and good.shape[0] else pts
+                            removed = 0
+                            added = 0
+                            why = "使用同 episode 最近好帧占位" if new_pts is not pts else "保留原值"
+                            out["warnings"].append(f"ep {ep} 帧 {fi} 修复后 0 点，{why}")
+                        else:
+                            last_good[int(ep)] = new_pts
+                        out["added"] += added
+                        out["removed"] += removed
+                        new_cells.append(to_nested(new_pts))
+                    elif decision is not None and decision.disposition == "drop":
+                        good = last_good.get(int(ep))
+                        if good is None:
+                            new_cells.append(to_nested(pts))
+                            out["warnings"].append(f"ep {ep} 帧 {fi} 之前没有可参考的好帧，保留原值")
+                        else:
+                            new_cells.append(to_nested(good))
+                            out["warnings"].append(f"ep {ep} 帧 {fi} 不可修复，使用同 episode 最近好帧占位")
+                    else:
+                        # 空矩阵的 np.isfinite().all() 是空真——先判 size，
+                        # 否则 None/解析失败的 cell 会被当成「好帧」污染占位
+                        last_good[int(ep)] = (
+                            pts if pts.size and np.isfinite(pts).all()
+                            else last_good.get(int(ep), pts)
+                        )
+                        new_cells.append(to_nested(pts))
+                new_col = pa.array(new_cells, type=field.type)
+                batch = batch.set_column(batch.schema.get_field_index(key), field, new_col)
+                writer.write_batch(batch)
+        finally:
+            writer.close()
+            pf.close()
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = str(exc)
+        out["copy"] = not same_tree
+        if out["tmp"]:
+            Path(out["tmp"]).unlink(missing_ok=True)
+    return out
+
+
+def _apply_clean_outcome(outcome: dict[str, Any], result: PointCloudCleaningResult) -> None:
+    """主进程落盘：原子替换 / 原样复制 / 记录警告，顺序与文件序一致。"""
+    src_path = Path(outcome["file"])
+    dst_path = Path(outcome["dst"])
+    if outcome["error"] is not None:
+        LOG.error("点云清洗：文件损坏，原样保留并继续: %s -> %s", src_path.name, outcome["error"])
+        result.warnings.append(f"{src_path.name} 损坏，已原样保留: {outcome['error']}")
+        if outcome["copy"]:
+            try:
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_path, dst_path)
+            except OSError as copy_exc:
+                result.warnings.append(f"{src_path.name} 原样复制也失败: {copy_exc}")
+        return
+    if outcome["missing"]:
+        # 不重写也要原样复制：standalone 输出必须保留全部分片，
+        # 否则「缺点云列」的文件在产物里静默消失，下游拿到的数据不完整。
+        warning = outcome["warnings"][0]
+        if outcome["copy"]:
+            try:
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_path, dst_path)
+                warning += "（已原样复制到输出）"
+            except OSError as copy_exc:
+                warning += f"（原样复制失败: {copy_exc}）"
+        result.warnings.append(warning)
+        return
+    os.replace(Path(outcome["tmp"]), dst_path)
+    result.warnings.extend(outcome["warnings"])
+    result.removed_points += outcome["removed"]
+    result.added_points += outcome["added"]
+    LOG.info("点云清洗写入 %s", dst_path)
 
 
 def repair_frame(points: np.ndarray, decision: PointCloudDecision, ctx: PointCloudContext) -> tuple[np.ndarray, int, int]:

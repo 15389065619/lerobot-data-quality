@@ -21,6 +21,11 @@ from .utils import to_matrix, xyz
 
 LOG = logging.getLogger(__name__)
 
+# 邻域计数的体素哈希护栏：体素坐标跨度与候选对数超过上限时回退全配对
+# （跨度上限同时保证 int64 编码 key = (x*side + y)*side + z 不会溢出）
+_MAX_VOXEL_SPAN = 1_000_000
+_MAX_NEIGHBOR_PAIRS = 4_000_000
+
 
 def evaluate_frame(points: np.ndarray, key: FramesKey, ctx: PointCloudContext) -> FrameResult:
     """单帧规则判定。points: (N, D)，前三列是 xyz。"""
@@ -144,7 +149,55 @@ def apply_temporal_rule(results: dict[FramesKey, FrameResult], ctx: PointCloudCo
 
 # 几何工具
 def neighbor_counts(coords: np.ndarray, radius: float) -> np.ndarray:
-    """每个点在半径内的邻居数（不含自己），按行分块以控制内存。"""
+    """每个点在半径内的邻居数（不含自己）。
+
+    体素哈希：以 radius 为体素边长，半径内的点必然落在 27 邻域体素内，
+    因此只需对邻域候选点算距离，复杂度从 O(n²) 降到 O(n·k)。
+    距离表达式与阈值比较和全配对写法完全一致，计数逐点相同（单测固定）；
+    坐标跨度异常或候选对过多时回退全配对，保证内存有界。
+    """
+    n = len(coords)
+    if n < 2 or radius <= 0:
+        return np.zeros(n, dtype=np.int32)
+    r2 = radius * radius
+    cells = np.floor(coords / radius).astype(np.int64)
+    extent = cells.max(axis=0) - cells.min(axis=0)
+    if int(extent.max()) > _MAX_VOXEL_SPAN:
+        return _pairwise_counts(coords, radius)
+    side = int(extent.max()) + 3
+    shifted = cells - cells.min(axis=0) + 1
+    keys = (shifted[:, 0] * side + shifted[:, 1]) * side + shifted[:, 2]
+    order = np.argsort(keys, kind="stable")
+    sorted_keys = keys[order]
+
+    # 27 个邻域偏移合成一次查询：offset 用同一个进制编码，直接加在 key 上
+    offsets = np.array(
+        [dx * side * side + dy * side + dz
+         for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)],
+        dtype=np.int64,
+    )
+    targets = (keys[:, None] + offsets[None, :]).ravel()
+    lo = np.searchsorted(sorted_keys, targets, side="left")
+    hi = np.searchsorted(sorted_keys, targets, side="right")
+    sizes = hi - lo
+    total = int(sizes.sum())
+    if total == 0:
+        return np.zeros(n, dtype=np.int32)
+    if total > _MAX_NEIGHBOR_PAIRS:
+        return _pairwise_counts(coords, radius)
+
+    # 把「每个点 × 27 个邻域」的变长候选展开成 (i, j) 对，一次算完距离
+    i_idx = np.repeat(np.repeat(np.arange(n), offsets.size), sizes)
+    start = np.repeat(lo - np.concatenate(([0], np.cumsum(sizes)[:-1])), sizes)
+    j_idx = order[start + np.arange(total)]
+    d2 = ((coords[i_idx] - coords[j_idx]) ** 2).sum(axis=1)
+    counts = np.bincount(i_idx[d2 <= r2], minlength=n).astype(np.int64)
+    counts -= 1  # 自身配对只出现在 offset=(0,0,0) 里，每点恰好一次
+    return counts.astype(np.int32)
+
+
+def _pairwise_counts(coords: np.ndarray, radius: float) -> np.ndarray:
+    """全配对兜底实现（含内存分块），用于极端坐标跨度/超密点云。"""
     n = len(coords)
     counts = np.empty(n, dtype=np.int32)
     if n < 2:

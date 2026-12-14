@@ -262,6 +262,60 @@ def test_repairable_defects_stay_repair(tmp_path: Path):
         assert decisions[(0, fi)].disposition == "repair", (fi, decisions[(0, fi)])
 
 
+def test_neighbor_counts_matches_pairwise():
+    """体素哈希的邻居计数必须与全配对逐点相同（含重复点与极端半径）。"""
+    from pipeline.pointcloud.rules import neighbor_counts
+
+    rng = np.random.default_rng(7)
+    for n in (1, 2, 37, 256, 512):
+        coords = rng.normal(0, 0.3, size=(n, 3))
+        if n >= 8:                     # 掺入重复点：体素里同点互相当邻居
+            coords[1:4] = coords[0]
+        for radius in (0.01, 0.05, 0.2, 1.0):
+            d2 = ((coords[:, None, :] - coords[None, :, :]) ** 2).sum(axis=2)
+            expect = (d2 <= radius ** 2).sum(axis=1) - 1
+            got = neighbor_counts(coords, radius)
+            assert np.array_equal(got, expect), (n, radius)
+
+
+def _split_shards(root: Path) -> None:
+    """把单文件数据集切成两个分片，用于覆盖「按分片并发清洗」的路径。"""
+    src = root / "data" / "chunk-000" / "file-000.parquet"
+    table = pq.read_table(src)
+    half = table.num_rows // 2
+    pq.write_table(table.slice(0, half), src)
+    pq.write_table(table.slice(half), root / "data" / "chunk-000" / "file-001.parquet")
+
+
+def test_clean_workers_match_serial(tmp_path: Path):
+    """按分片并发清洗必须与串行逐位一致：hold-last-good 只依赖同文件内状态。"""
+    frames = [_grid_cloud(seed=i) for i in range(6)]
+    frames[2] = _dup_frame(70)                 # repair 分支
+    frames[4] = _grid_cloud(seed=71)[:8]       # drop 分支 -> 同文件最近好帧占位
+    root = _write_pc_dataset(tmp_path / "pc_shards", frames)
+    _split_shards(root)
+    validation = validate_pointcloud_dataset(root, load_config())
+    decisions = decide(validation)
+    assert any(d.disposition == "repair" for d in decisions.values())
+    assert any(d.disposition == "drop" for d in decisions.values())
+
+    serial = clean_pointclouds(root, validation, decisions, tmp_path / "out1")
+    parallel = clean_pointclouds(root, validation, decisions, tmp_path / "out2", workers=2)
+    assert (serial.removed_points, serial.added_points) == (parallel.removed_points, parallel.added_points)
+    assert sorted(serial.warnings) == sorted(parallel.warnings)
+    assert parallel.verification.get("ok"), parallel.verification
+
+    def _cells(out_root: str) -> list[np.ndarray]:
+        out = Path(out_root) / "data" / "chunk-000"
+        return [np.asarray(cell, dtype=np.float32)
+                for f in sorted(out.glob("*.parquet"))
+                for cell in pq.read_table(f, columns=[FEATURE]).column(FEATURE).to_pylist()]
+
+    left, right = _cells(serial.output_root), _cells(parallel.output_root)
+    assert len(left) == len(right) == validation.total_frames
+    assert all(np.array_equal(a, b) for a, b in zip(left, right))
+
+
 def test_clean_in_place(dirty_dataset: Path, tmp_path: Path):
     cfg = load_config()
     validation = validate_pointcloud_dataset(dirty_dataset, cfg)
