@@ -41,7 +41,7 @@ def evaluate_frame(points: np.ndarray, key: FramesKey, ctx: PointCloudContext) -
     res.valid_count = valid_count
 
     coords = xyz(finite)
-    centroid = np.median(coords, axis=0) if len(coords) else np.zeros(3, dtype=float)
+    centroid = locate(coords, ctx)
     diag = float(np.linalg.norm(np.max(coords, axis=0) - np.min(coords, axis=0))) if len(coords) > 1 else 0.0
 
     metrics: dict[str, Any] = {
@@ -108,15 +108,16 @@ def evaluate_frame(points: np.ndarray, key: FramesKey, ctx: PointCloudContext) -
 
 
 def apply_temporal_rule(results: dict[FramesKey, FrameResult], ctx: PointCloudContext) -> None:
-    """按 episode 计算质心相邻帧跳变；阈值 = max(abs_jump, median × mad_k)。"""
+    """按 episode 计算去重质心的相邻帧跳变；阈值 = max(abs_jump, median × mad_k)。"""
     if not ctx.temporal_abs_jump and not ctx.temporal_mad_k:
         return
     by_ep: dict[int, list[FrameResult]] = {}
     for res in results.values():
         by_ep.setdefault(res.episode_index, []).append(res)
 
-    unreliable = {"pc_empty_or_sparse", "pc_degenerate", "pc_non_finite",
-                  "pc_outliers", "pc_out_of_bounds"}
+    # 只用位置度量可信的帧：空帧/退化/非有限值/离群点会污染质心。
+    # 越界帧不排除——整帧刚体漂移（坐标系切换）正是要在这里捕获，越界只是它的症状。
+    unreliable = {"pc_empty_or_sparse", "pc_degenerate", "pc_non_finite", "pc_outliers"}
     for ep, frames in by_ep.items():
         frames = [r for r in frames if not (set(r.reasons) & unreliable)]
         frames.sort(key=lambda r: r.frame_index)
@@ -162,6 +163,31 @@ def outlier_mask(coords: np.ndarray, radius: float, min_neighbors: int) -> np.nd
     if len(coords) < 2 or radius <= 0:
         return np.zeros(len(coords), dtype=bool)
     return neighbor_counts(coords, radius) < max(1, min_neighbors)
+
+
+def unique_coords(coords: np.ndarray, decimals: int) -> np.ndarray:
+    """按 decimals 量化后去重（返回首次出现的原始坐标），用于密度无关的位置统计。"""
+    if len(coords) < 2:
+        return coords
+    _, first = np.unique(np.round(coords, decimals), axis=0, return_index=True)
+    return coords[np.sort(first)]
+
+
+def locate(coords: np.ndarray, ctx: PointCloudContext) -> np.ndarray:
+    """帧位置度量（中位数），供时间跳变规则做相邻帧比较。
+
+    - 先按 duplicate_decimals 去重：每个空间位置只计一次权重，重复率变化不会被误判成位移；
+    - 再优先只用工作空间内的点：少量越界/离群点拖不动位置；若多数点已在界外
+      （整帧刚体漂移），退回全点中位数，交给时间跳变规则捕获而不是就地抹平。
+    """
+    if len(coords) == 0:
+        return np.zeros(3, dtype=float)
+    uniq = unique_coords(coords, ctx.duplicate_decimals)
+    if ctx.workspace_lower is not None and ctx.workspace_upper is not None:
+        inside = uniq[np.all((uniq >= ctx.workspace_lower) & (uniq <= ctx.workspace_upper), axis=1)]
+        if len(inside) * 2 >= len(uniq):
+            return np.median(inside, axis=0)
+    return np.median(uniq, axis=0)
 
 
 def duplicate_ratio(coords: np.ndarray, decimals: int) -> float:

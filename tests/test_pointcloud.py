@@ -192,6 +192,76 @@ def test_dispositions(mixed_dataset: Path):
     assert by_frame[base + 7].disposition == "review"   # 时序跳变：不改数据，等人审
 
 
+def _dup_frame(seed: int) -> np.ndarray:
+    """30% 的点被复制到同一个位置（真实采集里常见的部分重复），重复率超阈值但可修复。"""
+    pts = _grid_cloud(seed)
+    rng = np.random.default_rng(seed + 500)
+    victims = rng.choice(POINTS, size=int(POINTS * 0.30), replace=False)
+    pts[victims] = pts[0]
+    return pts
+
+
+def test_duplicate_frame_is_not_temporal_jump(tmp_path: Path):
+    """重复点改变的是点密度，不是位置：不能被判成相邻帧位移。"""
+    frames = [_grid_cloud(seed=i) for i in range(6)]
+    frames[3] = _dup_frame(50)
+    root = _write_pc_dataset(tmp_path / "pc_dup", frames)
+    validation = validate_pointcloud_dataset(root, load_config())
+    reasons = validation.results[(0, 3)].reasons
+    assert "pc_duplicate" in reasons
+    assert "pc_temporal_jump" not in reasons, reasons
+    # 只应走 repair，不能被「位移」升级成 review
+    assert decide(validation)[(0, 3)].disposition == "repair"
+
+
+def test_duplicate_frame_does_not_leak_into_next_frame(tmp_path: Path):
+    """重复帧不能用被拖走的位置去污染下一帧的跳变判定（原实现按全点中位数质心）。"""
+    frames = [_grid_cloud(seed=i) for i in range(8)]
+    frames[4] = _dup_frame(60)
+    root = _write_pc_dataset(tmp_path / "pc_dup_next", frames)
+    validation = validate_pointcloud_dataset(root, load_config())
+    assert "pc_duplicate" in validation.results[(0, 4)].reasons
+    assert validation.results[(0, 3)].reasons == []
+    assert validation.results[(0, 5)].reasons == []
+
+
+def test_rigid_shift_is_temporal_jump_review(tmp_path: Path):
+    """整帧刚体平移（坐标系漂移）：越界只是症状，必须由时间跳变规则升级为 review。"""
+    frames = [_grid_cloud(seed=i) for i in range(10)]
+    shifted = _grid_cloud(seed=70)
+    shifted[:, :3] += 0.5                        # 全帧平移 0.5m，约一半点越出工作空间
+    frames[5] = shifted
+    cfg = load_config(overrides={"pointcloud": {"workspace": {
+        "mode": "fixed", "lower": [-0.1, -0.1, -0.1], "upper": [0.85, 0.85, 0.1]}}})
+    root = _write_pc_dataset(tmp_path / "pc_shift", frames)
+    validation = validate_pointcloud_dataset(root, cfg)
+    reasons = validation.results[(0, 5)].reasons
+    assert "pc_out_of_bounds" in reasons, reasons
+    assert "pc_temporal_jump" in reasons, reasons
+    # 越界可修、刚体漂移不可自动修：review 优先于 repair
+    assert decide(validation)[(0, 5)].disposition == "review"
+
+
+def test_repairable_defects_stay_repair(tmp_path: Path):
+    """NaN/颜色/离群仍按原样判 repair，不被时间跳变规则连带升级。"""
+    frames = [_grid_cloud(seed=i) for i in range(9)]
+    nan = _grid_cloud(seed=80)
+    nan[0, :3] = np.nan
+    color = _grid_cloud(seed=81)
+    color[:20, 3:6] = -5.0
+    outlier = _grid_cloud(seed=82)
+    outlier[:30, :3] = np.random.default_rng(820).normal(8.0, 0.5, size=(30, 3))
+    frames[3], frames[5], frames[7] = nan, color, outlier
+    root = _write_pc_dataset(tmp_path / "pc_repairable", frames)
+    validation = validate_pointcloud_dataset(root, load_config())
+    decisions = decide(validation)
+    for fi, code in ((3, "pc_non_finite"), (5, "pc_color_invalid"), (7, "pc_outliers")):
+        reasons = validation.results[(0, fi)].reasons
+        assert code in reasons, (fi, reasons)
+        assert "pc_temporal_jump" not in reasons, (fi, reasons)
+        assert decisions[(0, fi)].disposition == "repair", (fi, decisions[(0, fi)])
+
+
 def test_clean_in_place(dirty_dataset: Path, tmp_path: Path):
     cfg = load_config()
     validation = validate_pointcloud_dataset(dirty_dataset, cfg)
