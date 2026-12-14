@@ -70,14 +70,18 @@ lerobot-data-quality --dataset_path demo_dataset --output_dir outputs
 |---|---|
 | ![帧数分布](examples/plots/01_frame_count_distribution.png) | ![占比](examples/plots/02_valid_vs_invalid_pie.png) |
 
+| 清洗前后对照（关节曲线） | 时间跳变诊断 |
+|---|---|
+| ![清洗前后](examples/plots/05_before_after_comparison.png) | ![跳变诊断](examples/plots/06_jump_diagnosis.png) |
+
 产物写入 `outputs/`：
 
 | 文件 | 内容 |
 |---|---|
 | `quality_report.json` | 逐 episode 帧号级证据、阈值快照、处置统计、归因与建议 |
-| `review_queue.csv` | 复核队列，填 `reviewer_disposition` 后用 `--overrides` 回灌 |
+| `review_queue.csv` | 复核队列，填 `reviewer_disposition`（并可留 `reviewer` / `reviewed_at` 审计痕迹）后用 `--overrides` 回灌 |
 | `cleaned_dataset/` | 清洗后数据集：删除 + 修复、索引重映射、视频重建、stats 重算 |
-| `plots/` | 帧数分布、处置占比、关节曲线、清洗前后对比 |
+| `plots/` | 帧数分布、处置占比、关节曲线、清洗前后对比、跳变诊断 |
 
 [`examples/`](examples) 里存着一份样例产物。`python tools/demo.py --force` 跑完整链路（质检 → 清洗 → 版本快照 → 数据卡片），额外产出 `DATASET_CARD.md` 并做一次 dry-run 回滚演练。
 
