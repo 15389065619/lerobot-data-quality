@@ -21,9 +21,9 @@ from typing import Any, Iterable
 from ..loader import LeRobotDatasetView
 from .cli import try_cli
 from .manual import copy_untouched, manual_clean, reindex_untouched
-from .meta import write_notes
+from .meta import prune_absent_video_features, write_notes
 from .types import CLEANED_DIRNAME, NOTES_FILENAME, CleaningResult
-from .util import assert_safe_output, publish_dir, staging_dir, verify
+from .util import assert_safe_output, is_subset_view, publish_dir, staging_dir, verify
 
 LOG = logging.getLogger(__name__)
 
@@ -90,23 +90,44 @@ def clean_dataset(
             " API 直调的回退路径。"
         )
 
+    def _prune_absent_videos(result: CleaningResult) -> None:
+        removed = prune_absent_video_features(stage)
+        if removed:
+            result.warnings.append(
+                "以下相机特征在 info.json 中声明为 video，但产物里没有任何 mp4，"
+                "已从 info/episodes/stats 中移除（否则官方 DatasetReader 会报文件缺失）："
+                + ", ".join(removed)
+            )
+
     def _publish(result: CleaningResult) -> CleaningResult:
+        _prune_absent_videos(result)
         result.output_root = str(root)
         write_notes(result, stage)
         publish_dir(stage, root)
         return result
 
+    subset_view = is_subset_view(dataset)
+    if subset_view:
+        LOG.info(
+            "输入是子集视图（%d/%s 个 episode）：整份复制会与 info 计数不一致，"
+            "改走内置逐集重建",
+            len(dataset.episode_indices), (dataset.info or {}).get("total_episodes"),
+        )
+
     try:
         if not dropped and not has_repairs:
-            if index_repair:
+            if subset_view:
+                pass  # 交给下面的 manual_clean：按视图实际持有的 episode 重写
+            elif index_repair:
                 LOG.info("检测到全局 index 不一致：按真实行数重建 index（视频与 meta 保持不变）")
                 return _publish(reindex_untouched(dataset, stage, overwrite=overwrite))
-            LOG.info("没有需要清洗的 episode，仍产出一份结构完整的数据集副本")
-            return _publish(copy_untouched(dataset, stage, overwrite=overwrite))
+            else:
+                LOG.info("没有需要清洗的 episode，仍产出一份结构完整的数据集副本")
+                return _publish(copy_untouched(dataset, stage, overwrite=overwrite))
 
         result: CleaningResult | None = None
         expected_frames: int | None = None
-        if prefer_cli and not has_repairs:
+        if prefer_cli and not has_repairs and not subset_view:
             result = try_cli(dataset, dropped or [], stage, overwrite=overwrite,
                              kept=kept, repairs=repairs)
             if result is None:
@@ -123,6 +144,7 @@ def clean_dataset(
                 link_mode=link_mode,
             )
 
+        _prune_absent_videos(result)
         result.verification = verify(stage, expected_episodes=result.kept_episodes,
                                      expected_frames=expected_frames)
         if result.verification.get("ok") is False:

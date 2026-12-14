@@ -1,8 +1,8 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-10-27T22:21:09+08:00",
+  "generated_at": "2026-12-07T17:37:26+08:00",
   "dataset": {
-    "path": "demo_dataset",
+    "path": "G:\\Lerobot\\demo_dataset",
     "name": "demo_dataset",
     "codebase_version": "v3.0",
     "fps": 30.0,
@@ -15,7 +15,24 @@
       "observation.images.wrist"
     ],
     "state_dims": 7,
-    "fingerprint": "7771c3887cec7ac5"
+    "fingerprint": "1c3acce1f253f2b7",
+    "id_reconciliation": {
+      "data_ids": 36,
+      "meta_ids": 36,
+      "overlap": 36,
+      "data_id_range": [
+        0,
+        35
+      ],
+      "meta_id_range": [
+        0,
+        35
+      ],
+      "data_order_sorted": true,
+      "mode": "native",
+      "note": "两侧 episode 编号一致，未做映射"
+    },
+    "schema_contract": []
   },
   "config": {
     "version": "1.1",
@@ -27,17 +44,46 @@
         "mad_k_low": 3.0,
         "mad_k_high": 8.0,
         "floor": 8,
-        "ceiling": 20000
+        "ceiling": 20000,
+        "min": null,
+        "max": null,
+        "mad0_min_width_ratio": 0.01,
+        "downgrade_ratio": 1.5
       },
       "action_jump": {
         "abs_floor": 1.0,
         "max_jump_mad_k": 3.0,
-        "min_episodes_for_peak": 8
+        "min_episodes_for_peak": 8,
+        "min_margin_ratio": 0.05,
+        "spike_ratio": 3.0,
+        "spike_window": 3,
+        "ref_fps": 30.0,
+        "sign_flip_tol": 0.25,
+        "sign_flip_min_dims": 2,
+        "discrete_max_unique": 3,
+        "downgrade_ratio": 1.5,
+        "escalate_ratio": null
+      },
+      "state_jump": {
+        "enabled": true,
+        "abs_floor": 1.0,
+        "max_jump_mad_k": 3.0,
+        "min_episodes_for_peak": 8,
+        "min_margin_ratio": 0.05,
+        "spike_ratio": 3.0,
+        "spike_window": 3,
+        "discrete_max_unique": 3,
+        "wrap_endpoint_tol": 0.05
       },
       "timestamp": {
         "step_tolerance_ratio": 0.25
       },
       "video_frame_tolerance": 1,
+      "alignment": {
+        "enabled": true,
+        "timestamp_drift_frames": 2.0,
+        "video_span_tolerance_ratio": 0.05
+      },
       "static_episode": {
         "enabled": true,
         "state_std_threshold": 0.001,
@@ -45,13 +91,6 @@
       },
       "blank_video": {
         "enabled": true,
-        "sample_points": [
-          0.15,
-          0.35,
-          0.55,
-          0.75,
-          0.9
-        ],
         "lum_std_threshold": 4.0,
         "bad_ratio_threshold": 0.6,
         "max_probes": 400
@@ -72,31 +111,88 @@
       "probe": {
         "precise": false,
         "max_cameras": 3,
-        "small_file_mb_for_precise": 64
+        "max_workers": 2
+      },
+      "streaming": {
+        "action_sample_episodes": 200
+      },
+      "scale_policy": {
+        "enable": true,
+        "min_frames_threshold": 1000000,
+        "action_on_large": "drop",
+        "action_on_small": "repair"
       },
       "joint_limits": {
         "enabled": false,
         "lower": null,
         "upper": null,
         "tolerance": 1e-06
+      },
+      "pointcloud": {
+        "feature_key": null,
+        "batch_size": 256,
+        "sample_frames": 200,
+        "min_points": 16,
+        "sparse_ratio": 0.02,
+        "degenerate_diag": 0.001,
+        "duplicate_decimals": 4,
+        "max_duplicate_ratio": 0.05,
+        "outlier_radius_k": 2.5,
+        "outlier_min_neighbors": 2,
+        "max_outlier_ratio": 0.1,
+        "workspace": {
+          "mode": "auto",
+          "margin_ratio": 0.1,
+          "max_outside_ratio": 0.05,
+          "lower": null,
+          "upper": null
+        },
+        "color": {
+          "max_bad_ratio": 0.01
+        },
+        "temporal": {
+          "abs_jump": 0.05,
+          "mad_k": 6.0
+        },
+        "max_repair_ratio": 0.35,
+        "jitter_ratio": 0.005
       }
     },
     "severity": {
       "nan_state": "error",
       "nan_action": "error",
       "action_jump": "warning",
+      "state_jump": "warning",
+      "state_wrap": "info",
       "frame_count_abnormal": "error",
       "timestamp_not_monotonic": "warning",
       "timestamp_step_deviation": "info",
+      "timestamp_drift": "warning",
+      "frame_index_gap": "warning",
+      "video_span_mismatch": "warning",
       "frame_mismatch": "error",
+      "video_missing": "error",
       "meta_index_inconsistent": "warning",
       "missing_task": "warning",
       "static_episode": "error",
       "blank_video": "error",
       "duplicate_episode": "error",
       "joint_limit_violation": "error",
-      "stats_stale": "warning"
-    }
+      "episode_read_error": "error",
+      "stats_stale": "warning",
+      "meta_episode_mismatch": "error",
+      "meta_episode_duplicate": "error",
+      "feature_missing_declaration": "error",
+      "pc_non_finite": "error",
+      "pc_empty_or_sparse": "error",
+      "pc_degenerate": "error",
+      "pc_duplicate": "warning",
+      "pc_outliers": "warning",
+      "pc_out_of_bounds": "error",
+      "pc_color_invalid": "warning",
+      "pc_temporal_jump": "warning"
+    },
+    "baseline_whitelist": []
   },
   "resolved_thresholds": {
     "frame_count": {
@@ -104,12 +200,30 @@
       "min": 8,
       "max": 329,
       "median": 85.0,
-      "mad": 20.5
+      "mad": 20.5,
+      "source": {
+        "min": "auto",
+        "max": "auto"
+      }
     },
     "action_jump": {
       "abs_floor": 1.0,
+      "abs_floor_effective": 1.0,
+      "fps": 30.0,
       "max_jump_mad_k": 3.0,
+      "min_margin_ratio": 0.05,
+      "spike_ratio": 3.0,
       "basis": "episode_max",
+      "diff_ref": [
+        0.046973,
+        0.041703,
+        0.045097,
+        0.04908,
+        0.040752,
+        0.04122,
+        0.045334
+      ],
+      "diff_ref_basis": "episode_max",
       "per_dim": [
         1.0,
         1.0,
@@ -119,23 +233,73 @@
         1.0,
         1.0
       ],
+      "episode_count": 36,
+      "dim_mismatch_episodes": 0,
       "episode_max_median": [
-        0.0468,
-        0.0417,
-        0.0451,
-        0.0491,
-        0.0407,
-        0.0411,
-        0.0453
+        0.1119,
+        0.0951,
+        0.1041,
+        0.1094,
+        0.0888,
+        0.0906,
+        0.117
       ],
       "episode_max_mad": [
-        0.0288,
-        0.025,
-        0.0269,
-        0.0283,
-        0.0237,
-        0.0243,
-        0.0275
+        0.029,
+        0.0229,
+        0.0287,
+        0.0275,
+        0.0259,
+        0.0262,
+        0.0313
+      ]
+    },
+    "state_jump": {
+      "abs_floor": 1.0,
+      "abs_floor_effective": 1.0,
+      "fps": 30.0,
+      "max_jump_mad_k": 3.0,
+      "min_margin_ratio": 0.05,
+      "spike_ratio": 3.0,
+      "basis": "episode_max",
+      "diff_ref": [
+        0.047593,
+        0.041703,
+        0.046027,
+        0.048107,
+        0.041083,
+        0.041475,
+        0.046289
+      ],
+      "diff_ref_basis": "episode_max",
+      "per_dim": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "episode_count": 36,
+      "dim_mismatch_episodes": 0,
+      "episode_max_median": [
+        0.1113,
+        0.0939,
+        0.102,
+        0.1034,
+        0.0871,
+        0.0874,
+        0.1134
+      ],
+      "episode_max_mad": [
+        0.0236,
+        0.0253,
+        0.0263,
+        0.0298,
+        0.0222,
+        0.0199,
+        0.0308
       ]
     },
     "timestamp_step_tolerance": 0.008333,
@@ -143,36 +307,38 @@
   },
   "summary": {
     "total_episodes": 36,
-    "valid_episodes": 23,
-    "invalid_episodes": 13,
-    "valid_ratio": 0.6389,
+    "valid_episodes": 24,
+    "invalid_episodes": 12,
+    "valid_ratio": 0.6667,
     "severity": {
-      "error": 9,
+      "error": 8,
       "warning": 3,
       "info": 1,
-      "ok": 23
+      "ok": 24
     },
     "disposition": {
-      "keep": 24,
+      "keep": 25,
       "repair": 2,
       "review": 2,
-      "drop": 8
+      "drop": 7
     },
     "repair_breakdown": {
       "trim": 1,
       "timestamps": 1
     },
     "overridden_by_human": 0,
-    "invalid_frames": 1009,
-    "drop_frames": 617,
+    "invalid_frames": 951,
+    "drop_frames": 612,
     "trim_frames": 3,
     "repair_frames": 208,
-    "invalid_frame_ratio": 0.2051,
-    "remaining_episodes": 28,
-    "remaining_frames": 2388,
+    "invalid_frame_ratio": 0.2035,
+    "remaining_episodes": 29,
+    "remaining_frames": 2393,
     "health_level": "severe",
     "has_video_probe": true,
-    "after_cleaning_episodes": 28
+    "protected_by_systemic_guard": 0,
+    "ignored_by_baseline": 0,
+    "after_cleaning_episodes": 29
   },
   "checks": [
     {
@@ -201,15 +367,35 @@
       "description": "遥操作接管/碰撞/控制周期抖动；需人审确认是否真实动作",
       "severity": "warning",
       "repair": null,
-      "affected_episodes": 3,
-      "affected_ratio": 0.0833,
+      "affected_episodes": 1,
+      "affected_ratio": 0.0278,
+      "status": "enabled"
+    },
+    {
+      "code": "state_jump",
+      "label": "state 相邻帧突跳",
+      "description": "追踪丢失/重置/瞬移；软规则，只提示人工复核，不自动剔除",
+      "severity": "warning",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "state_wrap",
+      "label": "state ±π 表示卷绕",
+      "description": "角度跨 ±π 边界的表示等价，数据自洽；未修复，下游按连续量使用需自行 unwrap",
+      "severity": "info",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
       "status": "enabled"
     },
     {
       "code": "frame_count_abnormal",
       "label": "episode 帧数超出分布区间",
       "description": "过短无法构成时序窗口，过长多为未切分",
-      "severity": "error",
+      "severity": "warning",
       "repair": null,
       "affected_episodes": 1,
       "affected_ratio": 0.0278,
@@ -236,6 +422,36 @@
       "status": "enabled"
     },
     {
+      "code": "timestamp_drift",
+      "label": "时间戳与视频时间窗错位",
+      "description": "全局时间戳与视频 from/to 不在同一段物理时间；需人工确认改哪一侧",
+      "severity": "warning",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "frame_index_gap",
+      "label": "frame_index 不连续",
+      "description": "视频按 frame_index 切窗口，断裂会导致画面与 state 错位",
+      "severity": "warning",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "video_span_mismatch",
+      "label": "视频时间窗与 episode 时长不符",
+      "description": "帧数可能对得上，但 from/to 时间窗取错，画面与数据不是同一段时间",
+      "severity": "warning",
+      "repair": null,
+      "affected_episodes": 1,
+      "affected_ratio": 0.0278,
+      "status": "enabled"
+    },
+    {
       "code": "frame_mismatch",
       "label": "视频帧数与 state 行数不一致",
       "description": "采集中断导致 mp4 未收尾，按帧对齐会错位",
@@ -246,11 +462,51 @@
       "status": "enabled"
     },
     {
+      "code": "video_missing",
+      "label": "相机视频文件缺失",
+      "description": "该 episode 声明的视频在磁盘上不存在；对应模态完全丢失，无法用修复补齐",
+      "severity": "error",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
       "code": "meta_index_inconsistent",
       "label": "meta/episodes 与数据不一致",
       "description": "length/索引漂移；清洗时会按真实行数重建",
       "severity": "warning",
       "repair": "index",
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "meta_episode_mismatch",
+      "label": "meta/episodes 的 episode_index 与数据不一致",
+      "description": "两侧编号体系不同（如 meta 用全局 ID、data 用 0..N-1）；task/视频定位整体失效，需先统一编号",
+      "severity": "error",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "meta_episode_duplicate",
+      "label": "meta/episodes 同一 episode 多行且内容冲突",
+      "description": "多次导出叠加导致 length/视频窗互相矛盾；静默去重会掩盖拼接错误，需清理为每集一行",
+      "severity": "error",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
+    },
+    {
+      "code": "feature_missing_declaration",
+      "label": "info.json 缺少相机特征声明",
+      "description": "上传/导出时元数据丢失，但视频与 meta 时间窗仍在；读侧会静默忽略该模态，训练时少一路视角",
+      "severity": "error",
+      "repair": null,
       "affected_episodes": 0,
       "affected_ratio": 0.0,
       "status": "enabled"
@@ -304,22 +560,42 @@
       "affected_episodes": 0,
       "affected_ratio": 0.0,
       "status": "enabled"
+    },
+    {
+      "code": "episode_read_error",
+      "label": "episode 数据损坏或缺失，无法读取",
+      "description": "对应 parquet 文件损坏，或 meta 中有记录但没有任何数据行；无法自动修复",
+      "severity": "error",
+      "repair": null,
+      "affected_episodes": 0,
+      "affected_ratio": 0.0,
+      "status": "enabled"
     }
   ],
   "reason_frequency": {
     "nan_state": 3,
     "nan_action": 1,
-    "action_jump": 3,
+    "action_jump": 1,
+    "state_jump": 0,
+    "state_wrap": 0,
     "frame_count_abnormal": 1,
     "timestamp_not_monotonic": 1,
     "timestamp_step_deviation": 1,
+    "timestamp_drift": 0,
+    "frame_index_gap": 0,
+    "video_span_mismatch": 1,
     "frame_mismatch": 1,
+    "video_missing": 0,
     "meta_index_inconsistent": 0,
+    "meta_episode_mismatch": 0,
+    "meta_episode_duplicate": 0,
+    "feature_missing_declaration": 0,
     "missing_task": 1,
     "static_episode": 1,
     "blank_video": 1,
     "duplicate_episode": 1,
-    "joint_limit_violation": 0
+    "joint_limit_violation": 0,
+    "episode_read_error": 0
   },
   "field_issue_stats": {
     "observation.state": {
@@ -337,35 +613,10 @@
       "min": -17.064993,
       "max": 18.419487,
       "mean": 0.003423,
-      "jump_episodes": 3
+      "jump_episodes": 1
     }
   },
-  "dataset_issues": [
-    {
-      "code": "stats_stale",
-      "label": "meta/stats.json 与实测数据偏差过大（归一化统计已过期）",
-      "detail": {
-        "max_relative_deviation": 1.5712,
-        "tolerance": 0.05,
-        "worst_dims": [
-          5,
-          6,
-          1
-        ],
-        "recorded_mean_first3": [
-          -0.0354,
-          0.0189,
-          0.1025
-        ],
-        "actual_mean_first3": [
-          -0.0481,
-          -0.0009,
-          0.0717
-        ]
-      },
-      "repair": "stats"
-    }
-  ],
+  "dataset_issues": [],
   "invalid_episode_details": [
     {
       "episode_index": 3,
@@ -376,9 +627,12 @@
       "reason_labels": [
         "observation.state 存在 NaN/Inf"
       ],
+      "fingerprints": {
+        "nan_state": "f1e4d5b46d82d993"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：nan_state）",
       "details": {
         "nan_state": {
           "nan_count": 11,
@@ -411,6 +665,9 @@
       "reason_labels": [
         "observation.state 存在 NaN/Inf"
       ],
+      "fingerprints": {
+        "nan_state": "39f439bc59fd4939"
+      },
       "severity": "error",
       "disposition": "repair",
       "recommended_action": "裁掉首3帧/尾0帧后保留",
@@ -436,56 +693,6 @@
       }
     },
     {
-      "episode_index": 7,
-      "frame_count": 58,
-      "reasons": [
-        "action_jump"
-      ],
-      "reason_labels": [
-        "action 相邻帧跳变异常"
-      ],
-      "severity": "warning",
-      "disposition": "review",
-      "recommended_action": "人工复核后决定",
-      "details": {
-        "action_jump": {
-          "jump_count": 3,
-          "max_delta": 34.0043,
-          "thresholds_used": [
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "worst_frame": 29,
-          "worst_dim": 0,
-          "examples": [
-            {
-              "frame": 28,
-              "dim": 0,
-              "delta": 18.028,
-              "threshold": 1.0
-            },
-            {
-              "frame": 29,
-              "dim": 0,
-              "delta": 34.0043,
-              "threshold": 1.0
-            },
-            {
-              "frame": 30,
-              "dim": 0,
-              "delta": 16.0367,
-              "threshold": 1.0
-            }
-          ]
-        }
-      }
-    },
-    {
       "episode_index": 9,
       "frame_count": 64,
       "reasons": [
@@ -494,9 +701,12 @@
       "reason_labels": [
         "空转 episode（动作几乎无变化）"
       ],
+      "fingerprints": {
+        "static_episode": "d38bf6fb1983a0e7"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：static_episode）",
       "details": {
         "static_episode": {
           "state_std": 0.0,
@@ -515,15 +725,20 @@
       "reason_labels": [
         "episode 帧数超出分布区间"
       ],
-      "severity": "error",
-      "disposition": "drop",
-      "recommended_action": "剔除",
+      "fingerprints": {
+        "frame_count_abnormal": "88a24dea96e0afeb"
+      },
+      "severity": "warning",
+      "disposition": "review",
+      "recommended_action": "人工复核后决定",
       "details": {
         "frame_count_abnormal": {
           "frame_count": 5,
           "min_allowed": 8,
           "max_allowed": 329,
           "direction": "too_few",
+          "direction_label": "过短",
+          "exceed_ratio": 0.0152,
           "how_derived": "median=85.0 mad=20.5 mode=auto"
         }
       }
@@ -537,9 +752,12 @@
       "reason_labels": [
         "重复采样 episode"
       ],
+      "fingerprints": {
+        "duplicate_episode": "4fbf4325c3cb42df"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：duplicate_episode）",
       "details": {
         "duplicate_episode": {
           "duplicate_of": 2,
@@ -557,6 +775,9 @@
       "reason_labels": [
         "timestamp 非严格递增"
       ],
+      "fingerprints": {
+        "timestamp_not_monotonic": "b1838b9d84681b70"
+      },
       "severity": "warning",
       "disposition": "repair",
       "recommended_action": "用 frame_index/fps 重建时间轴",
@@ -584,9 +805,12 @@
       "reason_labels": [
         "视频黑屏/纯色遮挡"
       ],
+      "fingerprints": {
+        "blank_video": "3e66c064834ba154"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：blank_video）",
       "details": {
         "blank_video": {
           "camera": "observation.images.top",
@@ -602,15 +826,43 @@
       "episode_index": 19,
       "frame_count": 77,
       "reasons": [
+        "video_span_mismatch",
         "frame_mismatch"
       ],
       "reason_labels": [
+        "视频时间窗与 episode 时长不符",
         "视频帧数与 state 行数不一致"
       ],
+      "fingerprints": {
+        "video_span_mismatch": "e3d0da6746f23a33",
+        "frame_mismatch": "6fc93b192e30436f"
+      },
       "severity": "error",
       "disposition": "drop",
       "recommended_action": "剔除",
       "details": {
+        "video_span_mismatch": {
+          "expected_span": 2.5667,
+          "tolerance_ratio": 0.05,
+          "cameras": [
+            {
+              "camera": "observation.images.top",
+              "from": 1.6333,
+              "to": 3.2,
+              "span": 1.5667,
+              "expected_span": 2.5667,
+              "deviation": -1.0
+            },
+            {
+              "camera": "observation.images.wrist",
+              "from": 1.6333,
+              "to": 3.2,
+              "span": 1.5667,
+              "expected_span": 2.5667,
+              "deviation": -1.0
+            }
+          ]
+        },
         "frame_mismatch": {
           "rows": 77,
           "tolerance": 1,
@@ -620,14 +872,16 @@
               "camera": "observation.images.top",
               "video_frames": 47,
               "rows": 77,
-              "diff": -30
+              "diff": -30,
+              "segments": 1
             },
             {
               "type": "count_mismatch",
               "camera": "observation.images.wrist",
               "video_frames": 47,
               "rows": 77,
-              "diff": -30
+              "diff": -30,
+              "segments": 1
             }
           ]
         }
@@ -642,6 +896,9 @@
       "reason_labels": [
         "timestamp 步长偏离 1/fps"
       ],
+      "fingerprints": {
+        "timestamp_step_deviation": "376de553dc0f9205"
+      },
       "severity": "info",
       "disposition": "keep",
       "recommended_action": "保留（仅记录）",
@@ -668,6 +925,9 @@
       "reason_labels": [
         "任务描述缺失或为空"
       ],
+      "fingerprints": {
+        "missing_task": "2b17a7c2a5d990ad"
+      },
       "severity": "warning",
       "disposition": "review",
       "recommended_action": "人工复核后决定",
@@ -688,9 +948,13 @@
         "action 存在 NaN/Inf",
         "action 相邻帧跳变异常"
       ],
+      "fingerprints": {
+        "nan_action": "a151626d13cceb21",
+        "action_jump": "d7deedaf281b0825"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：nan_action）",
       "details": {
         "nan_action": {
           "nan_count": 0,
@@ -709,6 +973,7 @@
           "note": "坏帧在序列中段，无法裁剪修复"
         },
         "action_jump": {
+          "exceed_ratio": Infinity,
           "jump_count": 2,
           "max_delta": Infinity,
           "thresholds_used": [
@@ -720,8 +985,18 @@
             1.0,
             1.0
           ],
-          "worst_frame": 56,
-          "worst_dim": 3,
+          "discrete_dims": [],
+          "smooth_peaks_ignored": 0,
+          "sign_flips_ignored": 0,
+          "envelope_runs_ignored": 0,
+          "spike_ratio": 3.0,
+          "paired_spike": 0,
+          "spike_frames": [
+            38
+          ],
+          "ref_source": "local",
+          "worst_frame": 37,
+          "worst_dim": 4,
           "examples": [
             {
               "frame": 37,
@@ -743,16 +1018,17 @@
       "episode_index": 31,
       "frame_count": 84,
       "reasons": [
-        "nan_state",
-        "action_jump"
+        "nan_state"
       ],
       "reason_labels": [
-        "observation.state 存在 NaN/Inf",
-        "action 相邻帧跳变异常"
+        "observation.state 存在 NaN/Inf"
       ],
+      "fingerprints": {
+        "nan_state": "c0d62bf46f017e96"
+      },
       "severity": "error",
       "disposition": "drop",
-      "recommended_action": "剔除",
+      "recommended_action": "剔除（硬损坏：nan_state）",
       "details": {
         "nan_state": {
           "nan_count": 8,
@@ -773,45 +1049,11 @@
           "tail_frames": 0,
           "trimmable": false,
           "note": "坏帧在序列中段，无法裁剪修复"
-        },
-        "action_jump": {
-          "jump_count": 3,
-          "max_delta": 34.0184,
-          "thresholds_used": [
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "worst_frame": 42,
-          "worst_dim": 0,
-          "examples": [
-            {
-              "frame": 41,
-              "dim": 0,
-              "delta": 17.9711,
-              "threshold": 1.0
-            },
-            {
-              "frame": 42,
-              "dim": 0,
-              "delta": 34.0184,
-              "threshold": 1.0
-            },
-            {
-              "frame": 43,
-              "dim": 0,
-              "delta": 15.954,
-              "threshold": 1.0
-            }
-          ]
         }
       }
     }
   ],
+  "baseline_ignored": [],
   "attribution": [
     {
       "dimension": "meta/collector",
@@ -819,9 +1061,9 @@
         {
           "value": "bob",
           "episodes": 18,
-          "invalid": 8,
-          "error": 5,
-          "invalid_ratio": 0.4444
+          "invalid": 7,
+          "error": 4,
+          "invalid_ratio": 0.3889
         },
         {
           "value": "alice",
@@ -838,18 +1080,17 @@
     "performed": true,
     "success": true,
     "method": "manual",
-    "output_path": "G:\\Lerobot\\outputs\\cleaned_dataset",
+    "output_path": "G:\\Lerobot\\outputs\\demo\\cleaned_dataset",
     "removed_episode_indices": [
       3,
       9,
-      11,
       13,
       17,
       19,
       27,
       31
     ],
-    "removed_count": 8,
+    "removed_count": 7,
     "repaired_episode_indices": [
       5,
       15
@@ -860,9 +1101,11 @@
       ],
       "timestamps": [
         15
-      ]
+      ],
+      "split": [],
+      "window": []
     },
-    "kept_episodes": 28,
+    "kept_episodes": 29,
     "episode_index_map": {
       "0": 0,
       "1": 1,
@@ -873,54 +1116,69 @@
       "7": 6,
       "8": 7,
       "10": 8,
-      "12": 9,
-      "14": 10,
-      "15": 11,
-      "16": 12,
-      "18": 13,
-      "20": 14,
-      "21": 15,
-      "22": 16,
-      "23": 17,
-      "24": 18,
-      "25": 19,
-      "26": 20,
-      "28": 21,
-      "29": 22,
-      "30": 23,
-      "32": 24,
-      "33": 25,
-      "34": 26,
-      "35": 27
+      "11": 9,
+      "12": 10,
+      "14": 11,
+      "15": 12,
+      "16": 13,
+      "18": 14,
+      "20": 15,
+      "21": 16,
+      "22": 17,
+      "23": 18,
+      "24": 19,
+      "25": 20,
+      "26": 21,
+      "28": 22,
+      "29": 23,
+      "30": 24,
+      "32": 25,
+      "33": 26,
+      "34": 27,
+      "35": 28
     },
     "cli_command": null,
-    "cli_error": null,
-    "warnings": [],
+    "warnings": [
+      "产出物校验未通过: {'ok': False, 'episodes': 29, 'frames': 2393, 'episode_indices_contiguous': True, 'structure_violations': ['ep 16: timestamp 步长偏离 1/fps 超过 10.0ms（最大 500.00ms）'], 'rule_recheck': {'ok': True, 'keep': 27, 'repair': 0, 'review': 2, 'drop': 0, 'blocking': [], 'message': '预检通过：29 个 episode / 2393 帧可用（3 项告警，建议跑完整流水线修复）'}}"
+    ],
     "verification": {
-      "ok": true,
-      "episodes": 28,
-      "frames": 2388,
-      "episode_indices_contiguous": true
-    }
+      "ok": false,
+      "episodes": 29,
+      "frames": 2393,
+      "episode_indices_contiguous": true,
+      "structure_violations": [
+        "ep 16: timestamp 步长偏离 1/fps 超过 10.0ms（最大 500.00ms）"
+      ],
+      "rule_recheck": {
+        "ok": true,
+        "keep": 27,
+        "repair": 0,
+        "review": 2,
+        "drop": 0,
+        "blocking": [],
+        "message": "预检通过：29 个 episode / 2393 帧可用（3 项告警，建议跑完整流水线修复）"
+      }
+    },
+    "review_segments": []
   },
   "artifacts": {
-    "frame_count_distribution": "outputs\\plots\\01_frame_count_distribution.png",
-    "valid_vs_invalid": "outputs\\plots\\02_valid_vs_invalid_pie.png",
-    "state_curves": "outputs\\plots\\03_state_joint_curves.png",
-    "action_scatter": "outputs\\plots\\04_action_scatter.png",
-    "before_after": "outputs\\plots\\05_before_after_comparison.png",
-    "review_queue": "outputs\\review_queue.csv",
-    "cleaned_dataset": "G:\\Lerobot\\outputs\\cleaned_dataset"
+    "frame_count_distribution": "G:\\Lerobot\\outputs\\demo\\plots\\01_frame_count_distribution.png",
+    "valid_vs_invalid": "G:\\Lerobot\\outputs\\demo\\plots\\02_valid_vs_invalid_pie.png",
+    "state_curves": "G:\\Lerobot\\outputs\\demo\\plots\\03_state_joint_curves.png",
+    "action_scatter": "G:\\Lerobot\\outputs\\demo\\plots\\04_action_scatter.png",
+    "before_after": "G:\\Lerobot\\outputs\\demo\\plots\\05_before_after_comparison.png",
+    "jump_diagnosis": "G:\\Lerobot\\outputs\\demo\\plots\\06_jump_diagnosis.png",
+    "review_queue": "G:\\Lerobot\\outputs\\demo\\review_queue.csv",
+    "cleaned_dataset": "G:\\Lerobot\\outputs\\demo\\cleaned_dataset"
   },
   "recommendations": [
     "2 个 episode 可自动修复（trim:1、timestamps:1）：优先修复而非删除，可避免误丢有效数据。",
-    "2 个 episode 需人工复核（ep7、ep23）：这些多是 action 跳变等「可能是真实动作」的问题，建议回放对应视频片段后再定。",
+    "2 个 episode 需人工复核（ep11、ep23）：这些多是 action 跳变等「可能是真实动作」的问题，建议回放对应视频片段后再定。",
     "NaN/Inf 涉及 3 个 state / 1 个 action episode：优先排查采集端序列化与控制环丢包；中段坏帧无法插值，应剔除。",
     "1 个 episode 画面黑屏/纯色：典型原因是镜头遮挡或相机未推流，建议在采集端加实时预览与掉流告警，比事后清洗更省钱。",
     "1 个 episode 动作轨迹完全重复：数据集合并/重跑时容易重复入库，建议入库前按内容指纹去重。",
     "1 个 episode 几乎无动作：机器人在空转，属无效采集，建议剔除并排查操作流程。",
     "视频与 state 帧数不一致涉及 1 个 episode：多为采集中断导致 mp4 未收尾，训练按帧对齐会错位，建议剔除后重录。",
-    "meta/stats.json 与实测数据不符：归一化会整体偏移，清洗后用重算的 stats 覆盖即可。",
-    "异常率 36% 偏高，属系统性问题：建议先修采集流程再清洗，否则剩余数据不足以支撑训练。"
+    "异常率 33% 偏高，属系统性问题：建议先修采集流程再清洗，否则剩余数据不足以支撑训练。"
   ]
 }

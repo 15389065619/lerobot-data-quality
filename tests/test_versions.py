@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from conftest import build_dataset, smooth_episode
-from pipeline.versions import DatasetVersionStore
+from pipeline.versions import DatasetVersionStore, main as versions_main
 
 
 @pytest.fixture
@@ -40,6 +40,19 @@ def test_status_and_diff(store: tuple[DatasetVersionStore, Path]) -> None:
     assert diff["added"] == []
     assert diff["removed"] == []
     assert v2["parent"] == v1["version_id"]
+
+
+def test_commit_cli_binds_flywheel_metadata(store: tuple[DatasetVersionStore, Path]) -> None:
+    """快照元数据能绑定轮次与训练策略版本，便于回溯数据喂给了哪一版策略。"""
+    vstore, root = store
+    code = versions_main([
+        "--dataset_path", str(root), "--store_dir", str(vstore.store),
+        "commit", "--note", "flywheel", "--round", "r1", "--policy-version", "v3",
+    ])
+    assert code == 0
+    version_id = vstore.log()[0]["version_id"]
+    record = json.loads((vstore.versions_dir / f"{version_id}.json").read_text(encoding="utf-8"))
+    assert record["params"] == {"round": "r1", "policy_version": "v3"}
 
 
 def test_restore_is_dry_run_by_default(store: tuple[DatasetVersionStore, Path]) -> None:

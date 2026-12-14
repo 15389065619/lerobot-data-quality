@@ -49,5 +49,13 @@ Thumbs.db
 !/docs/ARCHITECTURE.md
 !/docs/COMPARISON.md
 !/docs/EVAL.md
+!/docs/FLYWHEEL.md
+!/docs/START_HERE.md
 !/docs/POSTMORTEM.md
 !/docs/RUN_OMX_SENTRY_1.md
+
+# 打包导出物与草稿：不进版本库（体积大且可重新生成）
+docs.zip
+reports/**/*.zip
+reports/**/*.docx
+README_updated.md

@@ -58,6 +58,29 @@ def test_card_tolerates_missing_info_and_stats():
     assert "健康度 **clean**" in md
 
 
+def test_card_renders_flywheel_section():
+    md = build_card(REPORT, INFO, STATS, {
+        "round": "r2", "policy_version": "v4",
+        "collection_mode": "intervention", "intervention_of": "r1/ep3",
+    })
+    assert "## 数据飞轮" in md
+    assert "r2" in md and "v4" in md and "intervention" in md and "r1/ep3" in md
+    # 没有元数据的旧卡片不多出这一节
+    assert "## 数据飞轮" not in build_card(REPORT, INFO, STATS)
+
+
+def test_cli_reads_flywheel_sidecar(tmp_path):
+    report_path = tmp_path / "quality_report.json"
+    report_path.write_text(json.dumps(REPORT), encoding="utf-8")
+    (tmp_path / "flywheel.json").write_text(
+        json.dumps({"round": "r3", "policy_version": "v5"}), encoding="utf-8")
+    out = tmp_path / "CARD.md"
+
+    assert main(["--report", str(report_path), "--out", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "## 数据飞轮" in text and "r3" in text and "v5" in text
+
+
 def test_cli_writes_markdown(tmp_path):
     report_path = tmp_path / "quality_report.json"
     report_path.write_text(json.dumps(REPORT), encoding="utf-8")

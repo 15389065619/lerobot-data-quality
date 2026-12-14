@@ -32,7 +32,7 @@ from ..validator import probe_video_frames
 from .meta import copy_tasks, rewrite_episodes_meta, rewrite_info, rewrite_stats, rewrite_stats_streaming
 from .stats_streaming import StreamingStats, collect_feature_keys
 from .types import CleaningResult
-from .util import prepare_dir, set_column
+from .util import is_subset_view, prepare_dir, set_column
 
 LOG = logging.getLogger(__name__)
 
@@ -173,7 +173,23 @@ def _build_output_plan(
     return plan, review_segments
 
 
+def _reject_subset_view(dataset: LeRobotDatasetView, action: str) -> None:
+    """整份复制类捷径只接受全量视图。
+
+    子集视图（如 ``--max_episodes``）复制整棵源目录后，info/stats 却按子集
+    重写，会产出「info 说 5 集、parquet 里 85 集」的矛盾数据集。调用方应改走
+    ``manual_clean``；这里兜底拒绝，避免新增调用方再次踩坑。
+    """
+    declared = (dataset.info or {}).get("total_episodes")
+    if is_subset_view(dataset):
+        raise ValueError(
+            f"{action} 收到子集视图（{len(dataset.episode_indices)}/{declared} 个 episode）："
+            "整份复制会与 info 计数不一致，请改用 manual_clean 逐集重建"
+        )
+
+
 def copy_untouched(dataset: LeRobotDatasetView, out_root: Path, *, overwrite: bool) -> CleaningResult:
+    _reject_subset_view(dataset, "copy_untouched")
     prepare_dir(out_root, overwrite=overwrite)
     # 跳过 .cache：huggingface-cli 下载残留（可占数百 MB），不属于数据集内容
     shutil.copytree(
@@ -210,6 +226,7 @@ def reindex_untouched(
     复制数据集后原地改写每个 parquet 的 index（缺失时一并补出 frame_index），
     视频不动，meta 只同步声明与 splits。
     """
+    _reject_subset_view(dataset, "reindex_untouched")
     prepare_dir(out_root, overwrite=overwrite)
     shutil.copytree(
         dataset.root, out_root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".cache")
@@ -460,6 +477,11 @@ def _collect_video_windows(
         head = int(trim.get("head_frames", 0))
         tail = int(trim.get("tail_frames", 0))
         narrowing = window_plan.get(old) or {}
+        meta_row = dataset.meta_row(old)
+        try:
+            ep_len = int(meta_row.get("length") or 0) if meta_row is not None else 0
+        except (TypeError, ValueError):
+            ep_len = 0
         for cam in dataset.video_features:
             loc = dataset.video_location(cam, old)
             if loc is None:
@@ -472,9 +494,16 @@ def _collect_video_windows(
             if cam in narrowing:
                 from_ts = float(narrowing[cam].get("from", from_ts))
                 to_ts = float(narrowing[cam]["to"])
-            elif (head or tail) and to_ts > from_ts >= 0:
-                from_ts += head / fps
-                to_ts -= tail / fps
+            else:
+                # v2.x 的 meta 往往没有视频时间戳，video_location 返回 (0, -1)。
+                # 整文件物化时若原样写回，产物 meta 的 to_timestamp=-1，校验与
+                # 下游按窗口解码都会失败。按 episode 真实长度补出窗口。
+                if to_ts <= from_ts and ep_len > 0:
+                    from_ts = 0.0 if from_ts < 0 else from_ts
+                    to_ts = ep_len / fps
+                if (head or tail) and to_ts > from_ts >= 0:
+                    from_ts += head / fps
+                    to_ts -= tail / fps
             per_ep[cam] = {"path": path, "from": from_ts, "to": to_ts}
         if per_ep:
             out[new] = per_ep
@@ -707,6 +736,7 @@ def _rebuild_videos(
     old_of_new = {int(item["new"]): int(item["old"]) for item in output_plan}
 
     for cam in dataset.video_features:
+        subset = is_subset_view(dataset)
         src_to_eps: dict[Path, list[int]] = {}
         for ep in dataset.episode_indices:
             loc = dataset.video_location(cam, ep)
@@ -745,8 +775,10 @@ def _rebuild_videos(
 
             # 源文件里的每个 episode 都仍有输出窗口（拆分集按段计、收窗集仍存在），
             # 说明没有任何画面需要删除——整文件物化即可，窗口保持指向真实帧，不重编码。
+            # 子集视图不能这么做：src_to_eps 只看得到视图内的 episode，整文件复制会把
+            # 视图之外的 episode 画面一起带进产物，必须按窗口重新编码。
             covered_old = {old_of_new[new] for new in keep_here}
-            if set(all_eps) <= covered_old:
+            if not subset and set(all_eps) <= covered_old:
                 _materialize(src_path, out_path, link_mode)
                 for new in keep_here:
                     info = windows[new][cam]

@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
@@ -81,6 +82,9 @@ class LeRobotDatasetView:
     truncated_to: int | None = None
     #: data/*.parquet 列表，流式模式按文件分片读取时使用
     data_files: list[Path] = field(default_factory=list)
+    #: data 侧 episode 编号（来自 parquet 的 episode_index 扫描）。
+    #: 流式模式（frames 未加载）下也以它为准，避免回退到 meta 编号空间。
+    data_episode_indices: list[int] = field(default_factory=list)
     #: 检测到但未读入内存的二维重型特征（如点云），由 pointcloud 阶段按需流式读取
     heavy_features: list[str] = field(default_factory=list)
     #: 读取失败被跳过的损坏数据文件（毒数据防冲击），元素为 {"file": 路径, "error": 原因}
@@ -152,6 +156,8 @@ class LeRobotDatasetView:
 
         两侧编号不一致时以 data 为准：valider 按数据流遍历，下游一律用这套编号。
         """
+        if self.data_episode_indices:
+            return list(self.data_episode_indices)
         if self.meta_id_map:
             return sorted(self.meta_id_map)
         if len(self.frames) and "episode_index" in self.frames.columns:
@@ -164,6 +170,31 @@ class LeRobotDatasetView:
             return []
         values = pd.to_numeric(self.episodes["episode_index"], errors="coerce").dropna()
         return sorted({int(x) for x in values})
+
+    @property
+    def meta_only_episode_indices(self) -> list[int]:
+        """meta 有记录但 data 侧没有对应编号的 episode。
+
+        remapped 模式下两侧编号本来就不同，不能据此报「数据读不到」；
+        原生编号空间里 data 编号一定是 meta 编号的子集，此时差集就是真正
+        「meta 有、data 没有」的 episode（损坏分片、episode_index 全坏等）。
+        这些 episode 由 validator 标记 episode_read_error，而不是从结果里
+        静默消失。
+        """
+        if self.id_reconciliation.get("mode") == "remapped":
+            return []
+        if self.episodes.empty or "episode_index" not in self.episodes.columns:
+            return []
+        values = pd.to_numeric(self.episodes["episode_index"], errors="coerce").dropna()
+        meta_ids = {int(x) for x in values}
+        data_ids = set(self.data_episode_indices)
+        if not data_ids:
+            # 一条 data 行都读不到（全部损坏/缺 episode_index）：meta 声明的
+            # episode 都应显式报读取失败，与原流式行为一致。
+            return sorted(meta_ids)
+        if not data_ids <= meta_ids:
+            return []
+        return sorted(meta_ids - data_ids)
 
     @property
     def column_names(self) -> list[str]:
@@ -626,15 +657,20 @@ def load_dataset(
     # episode 编号空间对齐：behavior1k 这类数据集 meta/episodes 用全局 ID（420010, 420020, …），
     # data 里是 0..N-1，不对齐则视频窗口、任务等 meta 定位全部落空
     data_summary = _data_episode_summary(frames if load_frames else None, data_files)
+    data_episode_ids = (
+        sorted({int(x) for x in data_summary["episode_index"].tolist()})
+        if data_summary is not None and len(data_summary)
+        else []
+    )
     meta_id_map, reconciliation = _reconcile_episode_ids(episodes_meta, data_summary, fps)
 
-    # Schema 契约审计：只读 schema 与两列极值，不额外加载整表
-    data_columns: set[str] = set()
-    if data_files:
-        try:
-            data_columns = set(pq.read_schema(data_files[0]).names)
-        except Exception:  # noqa: BLE001
-            pass
+    # Schema 契约审计：只读 schema 与两列极值，不额外加载整表。
+    # 取所有分片的并集，并保留逐分片 schema 供跨分片一致性审计——只看首个
+    # 分片会漏掉“后续分片缺列”的情况。
+    data_file_schemas, counted_rows = (
+        _scan_data_file_meta(data_files) if data_files else ({}, None)
+    )
+    data_columns = set().union(*data_file_schemas.values()) if data_file_schemas else set()
     if reconciliation.get("mode") == "remapped":
         LOG.warning(
             "data 与 meta 的 episode 编号空间不同，已按顺序建立映射并通过证据校验：%s",
@@ -647,13 +683,20 @@ def load_dataset(
                     reconciliation.get("reason"))
 
     if max_episodes is not None and max_episodes > 0:
-        if meta_id_map:
+        # 一律按 data 侧的实际编号截断：流式模式没有 frames 时，旧实现会退回
+        # meta 编号，再用 meta 编号去过滤 data 行，结果一帧都匹配不上。
+        if data_summary is not None and len(data_summary):
             all_eps = [int(x) for x in data_summary["episode_index"].tolist()]
         else:
             all_eps = _episode_order(episodes_meta, data_files)
         keep = set(all_eps[:max_episodes])
-        truncated_to = len(keep)
-        LOG.info("--max_episodes 生效：只加载前 %d 个 episode", truncated_to)
+        data_episode_ids = [ep for ep in data_episode_ids if ep in keep]
+        # 只有真截掉了 episode 才算部分视图：max_episodes 大于实际集数时数据是
+        # 完整的，置位会让下游（清洗、stats 对账、报告 partial 标记）误以为
+        # 拿到的是子集，白跑一次逐集重建。
+        if len(keep) < len(set(all_eps)):
+            truncated_to = len(keep)
+            LOG.info("--max_episodes 生效：只加载前 %d 个 episode", truncated_to)
 
     if load_frames:
         corrupted: list[dict[str, str]] = []
@@ -664,11 +707,18 @@ def load_dataset(
 
     if keep is not None and episodes_meta is not None and not episodes_meta.empty:
         wanted_meta = {int(meta_id_map.get(k, k)) for k in keep}
-        episodes_meta = episodes_meta[episodes_meta["episode_index"].isin(wanted_meta)].reset_index(drop=True)
-        if len(episodes_raw):
-            episodes_raw = episodes_raw[episodes_raw["episode_index"].isin(wanted_meta)].reset_index(drop=True)
-        if meta_id_map:
-            meta_id_map = {k: v for k, v in meta_id_map.items() if k in keep}
+        meta_ids = set(pd.to_numeric(episodes_meta["episode_index"], errors="coerce").dropna().astype(int))
+        if meta_id_map or wanted_meta & meta_ids:
+            episodes_meta = episodes_meta[episodes_meta["episode_index"].isin(wanted_meta)].reset_index(drop=True)
+            if len(episodes_raw):
+                episodes_raw = episodes_raw[episodes_raw["episode_index"].isin(wanted_meta)].reset_index(drop=True)
+            if meta_id_map:
+                meta_id_map = {k: v for k, v in meta_id_map.items() if k in keep}
+        else:
+            LOG.warning(
+                "--max_episodes 的 data 编号与 meta 编号无法对齐（ambiguous），"
+                "保留完整 meta 行以免定位信息丢失"
+            )
 
     if episodes_meta is None:
         episodes_meta = pd.DataFrame(columns=["episode_index", "length"])
@@ -689,6 +739,7 @@ def load_dataset(
         fps=fps,
         truncated_to=truncated_to,
         data_files=data_files,
+        data_episode_indices=data_episode_ids,
         heavy_features=heavy,
         corrupted_files=corrupted if load_frames else [],
         meta_id_map=meta_id_map,
@@ -700,9 +751,13 @@ def load_dataset(
     # meta 的 length 之和，用它校验等于 meta 自证，抓不到 data 被截断而 meta/info
     # 内部一致的情况。data_summary 始终来自逐文件实际读取；仅无数据文件时退回 num_frames。
     data_rows_actual = (
-        int(data_summary["rows"].sum())
-        if data_summary is not None and len(data_summary) and "rows" in data_summary.columns
-        else view.num_frames
+        counted_rows
+        if counted_rows is not None
+        else (
+            int(data_summary["rows"].sum())
+            if data_summary is not None and len(data_summary) and "rows" in data_summary.columns
+            else view.num_frames
+        )
     )
     view.schema_contract = audit_schema(
         features=features,
@@ -710,6 +765,7 @@ def load_dataset(
         total_episodes=info.get("total_episodes") or view.num_episodes,
         data_columns=data_columns,
         data_summary=data_summary,
+        data_file_schemas=data_file_schemas,
         info_total_episodes=info.get("total_episodes"),
         info_total_frames=info.get("total_frames"),
         meta_episode_rows=len(view.episodes),
@@ -840,38 +896,23 @@ def _read_tasks(root: Path) -> dict[int, str]:
 
 
 def _discover_data_files(root: Path, info: dict) -> list[Path]:
-    """按 info.json 的 data_path 模板枚举，失败则 glob 兜底。"""
-    tmpl = info.get("data_path") or DEFAULT_DATA_PATH
-    found: list[Path] = []
-    chunks = _as_int(info.get("chunks_size")) or 1000
-    files_per_chunk = 9999
-    for ci in range(chunks):
-        for fi in range(files_per_chunk):
-            try:
-                rel = tmpl.format(chunk_index=ci, file_index=fi, episode_index=fi)
-            except (KeyError, IndexError, ValueError):
-                break
-            path = root / rel
-            if path.is_file():
-                found.append(path)
-            elif not _has_next(root, tmpl, ci, fi + 1):
-                # 当前编号缺失，且下一个编号也不存在，才认为本 chunk 到底。
-                # 之前误传 fi（当前文件本身，刚确认不存在），not _has_next 恒真——
-                # 遇到第一个编号空洞（如 000、001、003 丢了 002）就 break，
-                # 003 之后的文件全部静默丢失，glob 兜底又因 found 非空不触发。
-                break
-    if not found:
-        found = sorted((root / "data").rglob("*.parquet")) if (root / "data").is_dir() else []
-    return found
+    """按 info.json 的 data_path 模板扫描磁盘上实际存在的分片。
 
-
-def _has_next(root: Path, tmpl: str, chunk: int, file: int) -> bool:
-    """探一下同 chunk 的下一个文件是否存在（避免盲目 glob 全盘）。"""
+    模板只决定目录与文件名模式，编号一律以磁盘为准。旧实现把 chunks_size
+    当作 chunk 总数、并在连续两个编号空洞处提前 break——前者在 chunks_size
+    小于真实 chunk 数时漏扫整个 chunk，后者在 000/003 这种双空洞时丢掉 003
+    及其后的文件；而 found 非空又阻止了 glob 兜底，最终静默漏掉数据。
+    """
+    tmpl = str(info.get("data_path") or DEFAULT_DATA_PATH)
+    pattern = re.sub(r"\{[^{}]*\}", "*", tmpl)
     try:
-        rel = tmpl.format(chunk_index=chunk, file_index=file, episode_index=file)
-    except (KeyError, IndexError, ValueError):
-        return False
-    return (root / rel).is_file()
+        found = sorted(path for path in root.glob(pattern) if path.is_file())
+    except (ValueError, NotImplementedError, OSError):
+        found = []
+    if not found and (root / "data").is_dir():
+        # 模板异常（绝对路径/自定义占位符）时退回 data/ 全量扫描
+        found = sorted((root / "data").rglob("*.parquet"))
+    return found
 
 
 def _discover_videos(root: Path) -> dict[str, dict[tuple[int, int], Path]]:
@@ -1081,6 +1122,24 @@ def _episode_order(episodes_meta: pd.DataFrame | None, data_files: list[Path]) -
     return sorted(seen)
 
 
+def _scan_data_file_meta(
+    data_files: list[Path],
+) -> tuple[dict[str, set[str]], int | None]:
+    """一次打开逐分片读 schema 与行数；坏文件跳过（由 corrupted_files 另行记录）。"""
+    schemas: dict[str, set[str]] = {}
+    total_rows = 0
+    seen = 0
+    for path in data_files:
+        try:
+            parquet = pq.ParquetFile(path)
+            schemas[str(path)] = set(parquet.schema_arrow.names)
+            total_rows += int(parquet.metadata.num_rows)
+            seen += 1
+        except Exception:  # noqa: BLE001
+            continue
+    return schemas, (total_rows if seen else None)
+
+
 def _data_episode_summary(
     frames: pd.DataFrame | None, data_files: list[Path]
 ) -> pd.DataFrame:
@@ -1118,12 +1177,8 @@ def _data_episode_summary(
 
     # 顺带取 index 的每集极值：这是判定「index 是否还是全局帧号」的唯一证据，
     # 与 episode_index 同一趟读取，多一列的 IO 成本可忽略。
-    has_index = False
-    try:
-        has_index = "index" in pq.read_schema(data_files[0]).names
-    except Exception:  # noqa: BLE001
-        pass
-
+    # 注意逐分片判断 index 是否存在：旧实现只看首个分片，后续分片缺 index 时
+    # 整文件被 except 跳过，data_summary 少算行数，误报 total_frames 缺口。
     order: list[int] = []
     counts: dict[int, int] = {}
     lows: dict[int, int] = {}
@@ -1132,21 +1187,28 @@ def _data_episode_summary(
     # 「重复与断号互相抵消」——[0,1,1,3] 4 行、跨度 4，却有两个 1、缺一个 2。
     # 唯一值个数是唯一能戳穿它的廉价证据，与极值同一趟算出。
     uniques: dict[int, list[int]] = {}
-    cols = ["episode_index", "index"] if has_index else ["episode_index"]
+    has_any_index = False
     invalid_rows = 0
     for path in data_files:
         try:
+            names = set(pq.read_schema(path).names)
+            if "episode_index" not in names:
+                LOG.warning("分片 %s 缺少 episode_index，编号对齐扫描跳过该分片", path.name)
+                continue
+            file_has_index = "index" in names
+            cols = ["episode_index", "index"] if file_has_index else ["episode_index"]
             table = pq.read_table(path, columns=cols)
             raw_ep = table.column("episode_index").to_pandas()
         except Exception as exc:  # noqa: BLE001 - 损坏文件交由 corrupted_files 记录
             LOG.debug("编号对齐扫描跳过 %s: %s", path.name, exc)
             continue
+        has_any_index = has_any_index or file_has_index
         ep_values = pd.to_numeric(raw_ep, errors="coerce").to_numpy(dtype=float)
         keep = np.isfinite(ep_values)
         invalid_rows += int((~keep).sum())
         ep_values = ep_values[keep].astype("int64")
         idx_values = None
-        if has_index:
+        if file_has_index:
             raw_idx = pd.to_numeric(table.column("index").to_pandas(), errors="coerce")
             idx_values = raw_idx.to_numpy(dtype=float)[keep]
         # 按物理行序的首次出现排序：np.unique 默认升序，会把乱序的 data 伪装成
@@ -1177,7 +1239,7 @@ def _data_episode_summary(
     if not order:
         return pd.DataFrame(columns=["episode_index", "rows"])
     data = {"episode_index": order, "rows": [counts[e] for e in order]}
-    if has_index:
+    if has_any_index:
         data["idx_min"] = [lows.get(e, -1) for e in order]
         data["idx_max"] = [highs.get(e, -1) for e in order]
         # 跨多个文件的 episode 无法在这里合并去重（避免为几百 MB 数据建全量集合），

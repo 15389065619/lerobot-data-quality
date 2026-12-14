@@ -69,6 +69,7 @@ def audit_schema(
     total_episodes: int | None,
     data_columns: set[str] | frozenset[str] | None,
     data_summary: pd.DataFrame | None,
+    data_file_schemas: dict[str, set[str]] | None = None,
     info_total_episodes: int | None = None,
     info_total_frames: int | None = None,
     meta_episode_rows: int | None = None,
@@ -89,25 +90,78 @@ def audit_schema(
     """
     out: list[dict[str, Any]] = []
     cols = set(data_columns or ())
-    has = lambda name: (name in cols) or (name in features)  # noqa: E731
 
     summary = data_summary if data_summary is not None and len(data_summary) else None
     per_ep_index = summary is not None and "idx_min" in summary.columns
     is_v2 = str(codebase_version or "").startswith("v2")
 
     # 1. frame_index
-    if not has("frame_index"):
+    # 有 parquet schema 时以实际列为准：旧实现把 info.features 的声明也算
+    # 「存在」，parquet 真缺列但 info 声明了就完全静默。
+    frame_index_missing = ("frame_index" not in cols) if cols else ("frame_index" not in features)
+    if frame_index_missing:
         detail = {
             "column": "frame_index",
             "rule": f"v3.0 每帧必备列 {list(REQUIRED_FRAME_COLUMNS)} 中的 frame_index 缺失",
-            "expected": "parquet 与 meta/info.json.features 均声明 frame_index（episode 内帧号，每集从 0 起）",
-            "actual": "parquet 无该列，info.json.features 也未声明",
+            "expected": "data/*.parquet 中声明 frame_index（episode 内帧号，每集从 0 起）",
+            "actual": (
+                "所有分片的 parquet schema 均无该列"
+                if cols
+                else "parquet schema 不可读，info.json.features 也未声明"
+            ),
             "impact": "episode 内帧号只能从 index 反推；任何依赖 frame_index 的切窗/拼接逻辑需自行构造",
             "severity": "warning",
         }
         if per_ep_index and bool((summary["idx_min"] == 0).all()):
             detail["actual"] += "；而 index 在每集都从 0 重新开始，说明 index 承担了 frame_index 的语义"
         out.append(detail)
+
+    # 1b. 其余必备列：按 parquet 实际列审计，info.features 的声明不能替代
+    required_impact = {
+        "episode_index": "无法按 episode 分组；流式质检会退回 meta 编号，容易整批误报为不可评估",
+        "index": "官方 DatasetReader 的帧号映射与切窗依赖 index，缺失会让训练样本无法按帧定位",
+        "timestamp": "delta_timestamps 与时间轴类检查无法工作，训练侧通常直接报错",
+        "task_index": "无法把帧关联到任务文本，任务标签会丢失",
+    }
+    required_severity = {"episode_index": "error", "index": "error",
+                         "timestamp": "error", "task_index": "warning"}
+    for name in ("episode_index", "index", "timestamp", "task_index"):
+        if cols and name in cols:
+            continue
+        if not cols and name in features:
+            continue
+        out.append(
+            {
+                "column": name,
+                "rule": f"v3.0 每帧必备列 {list(REQUIRED_FRAME_COLUMNS)} 中的 {name} 缺失",
+                "expected": "data/*.parquet 中存在该列",
+                "actual": "所有分片的 parquet schema 均无该列",
+                "impact": required_impact[name],
+                "severity": required_severity[name],
+            }
+        )
+
+    # 1c. 跨分片一致性：必备列只在部分分片存在时，流式摘要/读取会跳过或错位
+    if data_file_schemas and len(data_file_schemas) > 1:
+        total_files = len(data_file_schemas)
+        for name in REQUIRED_FRAME_COLUMNS:
+            missing_files = [path for path, names in data_file_schemas.items() if name not in names]
+            if not missing_files or len(missing_files) == total_files:
+                continue
+            shown = [str(path).replace("\\", "/").rsplit("/", 1)[-1] for path in missing_files[:3]]
+            out.append(
+                {
+                    "column": name,
+                    "rule": "每帧必备列必须在所有数据分片中一致存在",
+                    "expected": f"{total_files} 个分片都包含 {name}",
+                    "actual": f"{len(missing_files)}/{total_files} 个分片缺列（示例 {shown}）",
+                    "impact": (
+                        "流式质检按首个分片的 schema 探测列，缺列分片的行会被摘要跳过；"
+                        "行数与编号对账因此偏小，index 极值也无法覆盖这些分片"
+                    ),
+                    "severity": "warning" if name == "task_index" else "error",
+                }
+            )
 
     # 2. index 语义
     # v2.1：每集一个 parquet，index 就是 episode 内帧号（0..rows-1）。

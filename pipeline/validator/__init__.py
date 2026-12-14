@@ -223,6 +223,10 @@ def validate_dataset(
     # 损坏文件 / 行缺失兜底：meta 中存在但没读到任何帧的 episode 不参与逐帧规则，
     # 直接标记 episode_read_error 进入处置流程（severity=error，默认 drop/review）
     missing_eps = [ep for ep in dataset.episode_indices if ep not in results]
+    # episode_indices 已统一到 data 侧；原生编号空间下 meta 有、data 没有的
+    # episode 不会出现在其中，必须单独补回来，否则损坏分片会被静默忽略。
+    missing_eps += [ep for ep in dataset.meta_only_episode_indices if ep not in results]
+    missing_eps = sorted(set(missing_eps))
     if missing_eps:
         corrupted_map = _corrupted_episode_map(dataset)
         for ep_index in missing_eps:

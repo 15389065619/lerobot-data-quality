@@ -111,6 +111,37 @@ class Decision:
         }
 
 
+def _override_repair(d: Decision) -> str | None:
+    """人工 override=repair 时允许使用的修复动作；None 表示拒绝。
+
+    只沿用本来就存在的可执行计划，或把全部病因映射到明确的修复动作
+    （时间轴/索引）。硬损坏（NaN、缺视频、读取失败等）不在映射表里，
+    没有计划就拒绝——否则 cleaner 只会重建 index，缺陷原样留在产物里。
+    """
+    if d.repair == "trim" and d.trim:
+        return d.repair
+    if d.repair == "split" and d.split_plan:
+        return d.repair
+    if d.repair == "window" and d.window_plan:
+        return d.repair
+    if d.reasons and all(code in REPAIR_ACTIONS for code in d.reasons):
+        return next(REPAIR_ACTIONS[code] for code in d.reasons if code in REPAIR_ACTIONS)
+    return None
+
+
+def _repair_override_rejection(d: Decision) -> str:
+    hard = sorted(set(d.reasons) & HARD_DROP_CODES)
+    if hard:
+        return (
+            f"人工 override=repair 被拒绝：{','.join(hard)} 属硬损坏，"
+            "系统没有对应的自动修复动作；请改为 keep/drop，或先离线修复后重跑"
+        )
+    return (
+        "人工 override=repair 被拒绝：该集没有自动可用的修复动作，保留原处置"
+        "（如需保留请改为 keep）"
+    )
+
+
 def decide(
     validation: ValidationResult,
     *,
@@ -154,16 +185,26 @@ def decide(
             LOG.warning("ep %s 的 override disposition=%r 非法，已忽略", ep, disp)
             continue
         d = decisions[ep]
-        d.disposition = disp
-        d.source = "override"
-        d.note = str(override.get("note") or "").strip()
-        if disp != "repair":
+        if disp == "repair":
+            repair = _override_repair(d)
+            if repair is None:
+                # 人工把「硬损坏」或「软规则告警」改成 repair 时，系统没有对应
+                # 的修复动作；旧实现会兜底成 index（只重建索引），NaN/缺视频等
+                # 原样进入清洗产物，等于把脏数据放行。这里拒绝并保留原处置。
+                why = _repair_override_rejection(d)
+                LOG.warning("ep %s %s", ep, why)
+                d.note = "；".join(part for part in (d.note, why) if part)
+                continue
+            d.disposition = "repair"
+            d.repair = repair
+        else:
+            d.disposition = disp
             d.repair = None
             d.trim = None
             d.split_plan = None
             d.window_plan = None
-        elif d.repair is None:
-            d.repair = "timestamps" if "timestamp_not_monotonic" in d.reasons else "index"
+        d.source = "override"
+        d.note = str(override.get("note") or "").strip()
         d.recommended_action = _action_text(d)
 
     counts = {disp: sum(1 for d in decisions.values() if d.disposition == disp) for disp in DISPOSITIONS}

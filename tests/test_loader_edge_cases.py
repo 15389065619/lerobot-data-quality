@@ -319,3 +319,90 @@ def test_discover_data_files_survives_file_gap(tmp_path):
         (root / "data" / "chunk-000" / f"file-{fi:03d}.parquet").write_bytes(b"stub")
     found = _discover_data_files(root, info)
     assert [p.name for p in found] == ["file-000.parquet", "file-002.parquet"]
+
+
+def test_missing_index_in_later_shard_keeps_all_rows(tmp_path):
+    """后续分片缺 index 时，摘要不能整文件跳过、误报 total_frames 缺口。
+
+    旧实现按首个分片判断 has_index，第二个分片读 index 列失败后整文件
+    continue，data_rows 少算一半，schema 把「摘要漏行」误报成「数据缺行」。
+    """
+    episodes = {ep: smooth_episode(10, offset=ep * 0.7, seed=ep) for ep in range(4)}
+    root = build_dataset(tmp_path / "ds", episodes)
+    source = root / DATA_REL
+    table = pq.read_table(source).to_pandas()
+    first = table[table["episode_index"] < 2]
+    second = table[table["episode_index"] >= 2].drop(columns=["index"])
+    pq.write_table(pa.Table.from_pandas(first, preserve_index=False), source)
+    pq.write_table(
+        pa.Table.from_pandas(second, preserve_index=False),
+        root / "data" / "chunk-000" / "file-001.parquet",
+    )
+
+    dataset = load_dataset(root, load_frames=False)
+
+    assert dataset.data_episode_indices == [0, 1, 2, 3]
+    assert not any("total_frames" in item["column"] for item in dataset.schema_contract)
+    cross_shard = [
+        item for item in dataset.schema_contract
+        if item["column"] == "index" and "所有数据分片" in item["rule"]
+    ]
+    assert cross_shard and cross_shard[0]["severity"] == "error"
+
+
+def test_discover_data_files_chunks_size_is_not_chunk_count(tmp_path):
+    """chunks_size 是「每个 chunk 的 episode 数」，不能拿它当 chunk 总数。
+
+    旧实现 range(chunks_size) 在 chunks_size=1 时只扫 chunk-000，磁盘上
+    chunk-001~003 全部静默丢失。
+    """
+    from pipeline.loader import _discover_data_files
+
+    root = tmp_path / "ds"
+    info = {
+        "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+        "chunks_size": 1,
+    }
+    for ci in range(4):
+        chunk = root / "data" / f"chunk-{ci:03d}"
+        chunk.mkdir(parents=True)
+        (chunk / "file-000.parquet").write_bytes(b"stub")
+    found = _discover_data_files(root, info)
+    assert [p.parent.name for p in found] == [f"chunk-{ci:03d}" for ci in range(4)]
+
+
+def test_discover_data_files_two_consecutive_gaps(tmp_path):
+    """连续两个编号空洞不能触发提前收尾。
+
+    旧实现在 000、003（001/002 都缺）时探测 002 不存在就 break，003 丢失。
+    """
+    from pipeline.loader import _discover_data_files
+
+    root = tmp_path / "ds"
+    chunk = root / "data" / "chunk-000"
+    chunk.mkdir(parents=True)
+    info = {
+        "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+        "chunks_size": 1000,
+    }
+    for fi in (0, 3):
+        (chunk / f"file-{fi:03d}.parquet").write_bytes(b"stub")
+    found = _discover_data_files(root, info)
+    assert [p.name for p in found] == ["file-000.parquet", "file-003.parquet"]
+
+
+def test_discover_data_files_v21_template_multi_chunk(tmp_path):
+    """v2.1 的 episode_chunk/episode_index 模板也要扫到全部 chunk。"""
+    from pipeline.loader import _discover_data_files
+
+    root = tmp_path / "ds"
+    info = {
+        "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet",
+        "chunks_size": 1000,
+    }
+    for ci, ep in ((0, 0), (1, 1000)):
+        chunk = root / "data" / f"chunk-{ci:03d}"
+        chunk.mkdir(parents=True)
+        (chunk / f"episode_{ep:06d}.parquet").write_bytes(b"stub")
+    found = _discover_data_files(root, info)
+    assert [p.name for p in found] == ["episode_000000.parquet", "episode_001000.parquet"]

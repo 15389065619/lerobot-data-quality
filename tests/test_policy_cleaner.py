@@ -78,6 +78,32 @@ def test_overrides_take_precedence(tmp_path):
     assert decisions[3].disposition == "keep"
     assert decisions[3].source == "override"
     assert decisions[3].note == "回放确认是真实动作突变"
+
+
+def test_repair_override_rejected_for_hard_damage(tmp_path):
+    """人工把中段 NaN 改成 repair 时不能兜底成 index 重建。
+
+    旧实现会给没有修复计划的 drop 决策分配 repair="index"，cleaner 只重建
+    索引，NaN 原样进入清洗产物——人工以为修好了，实际把脏数据放行了。
+    """
+    dataset = load_dataset(_mixed_dataset(tmp_path))
+    result = validate_dataset(dataset, load_config(robot_type="test_robot"))
+    decisions = policy_mod.decide(result, overrides={0: {"disposition": "repair"}})
+
+    assert decisions[0].disposition == "drop"
+    assert decisions[0].repair is None
+    assert "override=repair 被拒绝" in decisions[0].note
+
+
+def test_repair_override_keeps_existing_plan(tmp_path):
+    """已有合法修复计划（边界 NaN 的 trim）时，人工 repair 应沿用而不是改写。"""
+    dataset = load_dataset(_mixed_dataset(tmp_path))
+    result = validate_dataset(dataset, load_config(robot_type="test_robot"))
+    decisions = policy_mod.decide(result, overrides={1: {"disposition": "repair"}})
+
+    assert decisions[1].disposition == "repair"
+    assert decisions[1].repair == "trim"
+    assert decisions[1].trim == {"head_frames": 3, "tail_frames": 0}
     assert decisions[0].disposition == "drop"
 
 

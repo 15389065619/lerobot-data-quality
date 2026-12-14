@@ -231,6 +231,9 @@ def validate_dataset_streaming(
     # 损坏文件 / 行缺失兜底（与内存模式一致）：meta 中存在但没读到任何帧的
     # episode 不静默消失，直接标 episode_read_error 进入处置流程
     missing_eps = [ep for ep in dataset.episode_indices if ep not in results]
+    # 与全量路径保持一致：data 侧编号之外，再补 meta 独有 episode。
+    missing_eps += [ep for ep in dataset.meta_only_episode_indices if ep not in results]
+    missing_eps = sorted(set(missing_eps))
     if missing_eps:
         corrupted_map = _corrupted_episode_map(dataset)
         for ep_index in missing_eps:

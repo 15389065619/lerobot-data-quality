@@ -25,6 +25,31 @@ from ..loader import load_dataset
 LOG = logging.getLogger(__name__)
 
 
+def is_subset_view(dataset: Any) -> bool:
+    """视图是否只覆盖源数据集的一部分 episode（整份复制会产出矛盾数据）。
+
+    两个信号，都不用 ``info.total_episodes``——那个字段本身就是本项目
+    schema 审计第 4 条认定「经常失真」的对象，拿它判断子集/全量会把
+    eval_training（声明 0 / 实际 60）、gym_xarm_pc（50 / 5）这类数据完整的
+    数据集误判成子集，白跑一次逐集重建（有视频时是整批重编码）。
+
+    1. ``truncated_to``：只有 ``--max_episodes`` 真的截掉了 episode 才置位；
+    2. meta/episodes 行数多于视图持有的 episode 数：此时整份复制会留下
+       「info 按视图重写、meta 仍是全量」的矛盾产物（如 humanoid_everyday_h1
+       声明 4885 行、磁盘实际 1418 集）。
+    """
+    if getattr(dataset, "truncated_to", None):
+        return True
+
+    view_episodes = len(getattr(dataset, "episode_indices", []) or [])
+    raw = getattr(dataset, "episodes_raw", None)
+    meta_rows = len(raw) if raw is not None else 0
+    if not meta_rows:
+        episodes = getattr(dataset, "episodes", None)
+        meta_rows = len(episodes) if episodes is not None else 0
+    return meta_rows > view_episodes
+
+
 def assert_safe_output(src_root: Path, out_root: Path) -> None:
     src_root = src_root.resolve()
     out_root = out_root.resolve()

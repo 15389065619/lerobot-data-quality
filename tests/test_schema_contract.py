@@ -108,6 +108,28 @@ def test_missing_frame_index_is_warning():
     assert "承担了 frame_index" in frame_items[0]["actual"]
 
 
+def test_cross_shard_missing_required_column_is_error():
+    """必备列只在部分分片存在时必须报错，而不是只看首个分片。"""
+    items = audit_schema(
+        features=_compliant_features(),
+        splits={},
+        total_episodes=2,
+        data_columns=set(REQUIRED_FRAME_COLUMNS),
+        data_summary=_summary([0, 10], [10, 20]),
+        data_file_schemas={
+            "chunk-000/file-000.parquet": set(REQUIRED_FRAME_COLUMNS),
+            "chunk-000/file-001.parquet": set(REQUIRED_FRAME_COLUMNS) - {"index"},
+        },
+    )
+    cross = [
+        item for item in items
+        if item["column"] == "index" and "所有数据分片" in item["rule"]
+    ]
+    assert len(cross) == 1
+    assert cross[0]["severity"] == "error"
+    assert "file-001.parquet" in cross[0]["actual"]
+
+
 def test_splits_length_mismatch_is_warning():
     items = audit_schema(
         features=_compliant_features(),
@@ -123,7 +145,11 @@ def test_splits_length_mismatch_is_warning():
 
 
 def test_missing_index_column_skips_uniqueness_check():
-    """没有 index 列时不能靠极值推断，只报 frame_index/缺失，不误报唯一性。"""
+    """没有 index 列时不能靠极值推断；但必备列缺失本身必须报出来。
+
+    旧断言把「不误报唯一性」写成了「index 完全不出现在结论里」，导致
+    parquet 真缺 index 时 schema 审计静默放行。
+    """
     items = audit_schema(
         features=_compliant_features(),
         splits={},
@@ -131,5 +157,9 @@ def test_missing_index_column_skips_uniqueness_check():
         data_columns={"episode_index", "task_index", "timestamp"},
         data_summary=pd.DataFrame({"episode_index": [0, 1], "rows": [10, 20]}),
     )
-    assert "index" not in _codes(items)
-    assert _codes(items) <= {"frame_index", "index"}
+    assert _codes(items) == {"frame_index", "index"}
+    index_items = [i for i in items if i["column"] == "index"]
+    assert len(index_items) == 1
+    assert "缺失" in index_items[0]["rule"]
+    assert "唯一" not in index_items[0]["rule"]
+    assert "连续" not in index_items[0]["rule"]

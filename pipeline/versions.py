@@ -218,6 +218,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p_commit = sub.add_parser("commit", help="创建快照")
     p_commit.add_argument("--note", default="")
+    # 飞轮元数据：把快照绑定到具体轮次与训练策略版本，便于回溯「这批数据喂给了谁」
+    p_commit.add_argument("--round", default=None, help="轮次标识（如 r1）")
+    p_commit.add_argument("--policy-version", default=None, help="训练策略版本（如 v3）")
 
     p_log = sub.add_parser("log", help="列出版本")
     p_log.add_argument("--limit", type=int, default=None)
@@ -238,8 +241,14 @@ def main(argv: list[str] | None = None) -> int:
     store = DatasetVersionStore(args.dataset_path, args.store_dir)
 
     if args.command == "commit":
-        record = store.snapshot(args.note)
-        print(json.dumps({k: record[k] for k in ("version_id", "file_count", "total_bytes", "note")},
+        params = {}
+        if args.round:
+            params["round"] = args.round
+        if args.policy_version:
+            params["policy_version"] = args.policy_version
+        record = store.snapshot(args.note, params=params)
+        print(json.dumps({k: record[k] for k in
+                          ("version_id", "file_count", "total_bytes", "note", "params")},
                          ensure_ascii=False, indent=2))
         return 0
 

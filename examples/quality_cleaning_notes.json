@@ -1,10 +1,9 @@
 {
-  "generated_at": "2026-10-27T22:21:25+08:00",
+  "generated_at": "2026-12-07T17:37:39+08:00",
   "method": "manual",
   "removed_episode_indices": [
     3,
     9,
-    11,
     13,
     17,
     19,
@@ -21,9 +20,11 @@
     ],
     "timestamps": [
       15
-    ]
+    ],
+    "split": [],
+    "window": []
   },
-  "kept_episodes": 28,
+  "kept_episodes": 29,
   "episode_index_map": {
     "0": 0,
     "1": 1,
@@ -34,32 +35,47 @@
     "7": 6,
     "8": 7,
     "10": 8,
-    "12": 9,
-    "14": 10,
-    "15": 11,
-    "16": 12,
-    "18": 13,
-    "20": 14,
-    "21": 15,
-    "22": 16,
-    "23": 17,
-    "24": 18,
-    "25": 19,
-    "26": 20,
-    "28": 21,
-    "29": 22,
-    "30": 23,
-    "32": 24,
-    "33": 25,
-    "34": 26,
-    "35": 27
+    "11": 9,
+    "12": 10,
+    "14": 11,
+    "15": 12,
+    "16": 13,
+    "18": 14,
+    "20": 15,
+    "21": 16,
+    "22": 17,
+    "23": 18,
+    "24": 19,
+    "25": 20,
+    "26": 21,
+    "28": 22,
+    "29": 23,
+    "30": 24,
+    "32": 25,
+    "33": 26,
+    "34": 27,
+    "35": 28
   },
   "cli_command": null,
-  "warnings": [],
+  "warnings": [
+    "产出物校验未通过: {'ok': False, 'episodes': 29, 'frames': 2393, 'episode_indices_contiguous': True, 'structure_violations': ['ep 16: timestamp 步长偏离 1/fps 超过 10.0ms（最大 500.00ms）'], 'rule_recheck': {'ok': True, 'keep': 27, 'repair': 0, 'review': 2, 'drop': 0, 'blocking': [], 'message': '预检通过：29 个 episode / 2393 帧可用（3 项告警，建议跑完整流水线修复）'}}"
+  ],
   "verification": {
-    "ok": true,
-    "episodes": 28,
-    "frames": 2388,
-    "episode_indices_contiguous": true
+    "ok": false,
+    "episodes": 29,
+    "frames": 2393,
+    "episode_indices_contiguous": true,
+    "structure_violations": [
+      "ep 16: timestamp 步长偏离 1/fps 超过 10.0ms（最大 500.00ms）"
+    ],
+    "rule_recheck": {
+      "ok": true,
+      "keep": 27,
+      "repair": 0,
+      "review": 2,
+      "drop": 0,
+      "blocking": [],
+      "message": "预检通过：29 个 episode / 2393 帧可用（3 项告警，建议跑完整流水线修复）"
+    }
   }
 }

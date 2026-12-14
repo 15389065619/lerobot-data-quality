@@ -86,7 +86,8 @@ def analyze_file(path: Path, *, scale: float, up_axis: str,
                  feet: tuple[str, ...] | None,
                  ground_z: float | None,
                  interval_gap: int = 2,
-                 interval_min_len: int = 1) -> dict:
+                 interval_min_len: int = 1,
+                 skip_spatial: bool = False) -> dict:
     """单文件质检。解析失败由调用方兜底成 error 条目。"""
     clip = parse_bvh(path, scale=scale, up_axis=up_axis)
     profile = resolve_profile(path)
@@ -101,7 +102,10 @@ def analyze_file(path: Path, *, scale: float, up_axis: str,
 
     notes: list[str] = []
     used_feet = resolve_feet(clip, feet)
-    if used_feet:
+    if skip_spatial:
+        notes.append("--skip-spatial：空间规则未运行（源单位未标定时必须跳过，"
+                     "否则速度阈值按错误单位计算）")
+    elif used_feet:
         findings["foot_skating"] = rule_foot_skating(
             clip, foot_names=used_feet,
             h_max=params["contact_h_max"],
@@ -141,7 +145,8 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
                    ground_z: float | None = None,
                    max_files: int | None = None,
                    interval_gap: int = 2,
-                   interval_min_len: int = 1) -> dict:
+                   interval_min_len: int = 1,
+                   skip_spatial: bool = False) -> dict:
     """目录级 BVH 质检：返回汇总 dict 并写出 JSON。"""
     source_dir = Path(source_dir)
     if not source_dir.is_dir():
@@ -159,7 +164,8 @@ def run_bvh_report(source_dir: str | Path, out_path: str | Path, *,
         try:
             episodes.append(analyze_file(
                 path, scale=scale, up_axis=up_axis, feet=feet, ground_z=ground_z,
-                interval_gap=interval_gap, interval_min_len=interval_min_len))
+                interval_gap=interval_gap, interval_min_len=interval_min_len,
+                skip_spatial=skip_spatial))
             LOG.info("质检 %s：%d 帧 × %d 关节",
                      path.name, episodes[-1]["n_frames"], episodes[-1]["n_joints"])
         except Exception as exc:                      # 单文件失败不拖垮整批
@@ -232,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="区间合并容差（帧）：间隔 ≤ 该值的两段报警合并，默认 2")
     ap.add_argument("--interval-min-len", type=int, default=1,
                     help="合并后最短区间帧数，默认 1（不过滤）")
+    ap.add_argument("--skip-spatial", action="store_true",
+                    help="跳过空间规则（源单位未标定时使用，避免速度阈值按错误单位计算）")
     ap.add_argument("--allow-findings", action="store_true",
                     help="有 findings 也返回 0（解析错误仍然 6）")
     args = ap.parse_args(argv)
@@ -245,7 +253,8 @@ def main(argv: list[str] | None = None) -> int:
             args.source, args.out, scale=args.scale, up_axis=args.up_axis,
             feet=feet, ground_z=args.ground_z, max_files=args.max_files,
             interval_gap=args.interval_gap,
-            interval_min_len=args.interval_min_len)
+            interval_min_len=args.interval_min_len,
+            skip_spatial=args.skip_spatial)
     except FileNotFoundError as exc:
         print(f"错误: {exc}")
         return EXIT_USAGE

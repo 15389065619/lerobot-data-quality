@@ -62,14 +62,20 @@ def build_card(
     report: dict[str, Any],
     info: dict[str, Any] | None = None,
     stats: dict[str, Any] | None = None,
+    flywheel: dict[str, Any] | None = None,
 ) -> str:
-    """把报告、info、stats 拼成 Markdown 卡片。缺失字段降级为 ``-``，不抛异常。"""
+    """把报告、info、stats 拼成 Markdown 卡片。缺失字段降级为 ``-``，不抛异常。
+
+    flywheel 是批级的轮次元数据（round / policy_version / collection_mode /
+    intervention_of），为空或缺失时不输出该节，保持旧卡片原样。
+    """
     ds = report.get("dataset") or {}
     summary = report.get("summary") or {}
     cleaning = report.get("cleaning") or {}
     name = ds.get("name") or Path(str(ds.get("path", "dataset"))).name
     info = info or {}
     stats = stats or {}
+    flywheel = flywheel or {}
 
     lines = [
         f"# 数据集卡片：{name}",
@@ -89,6 +95,19 @@ def build_card(
         f"| 视频特征 | {', '.join(ds.get('video_features') or []) or '无'} |",
         "",
     ]
+
+    if flywheel:
+        lines += [
+            "## 数据飞轮",
+            "",
+            "| 项 | 值 |",
+            "|---|---|",
+            f"| 轮次 | {flywheel.get('round', '-')} |",
+            f"| 训练策略版本 | {flywheel.get('policy_version', '-')} |",
+            f"| 采集模式 | {flywheel.get('collection_mode', '-')} |",
+            f"| 被纠正对象 | {flywheel.get('intervention_of', '-')} |",
+            "",
+        ]
 
     severity = summary.get("severity") or {}
     disposition = summary.get("disposition") or {}
@@ -175,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", required=True, help="quality_report.json 路径")
     ap.add_argument("--dataset", default=None,
                     help="包含 meta/info.json 与 meta/stats.json 的目录（默认报告同级 cleaned_dataset）")
+    ap.add_argument("--flywheel", default=None,
+                    help="批级飞轮元数据 JSON（默认读取报告同目录 flywheel.json，没有则省略该节）")
     ap.add_argument("--out", default=None, help="输出 Markdown（默认报告同目录 DATASET_CARD.md）")
     args = ap.parse_args(argv)
 
@@ -188,11 +209,15 @@ def main(argv: list[str] | None = None) -> int:
         else report_path.parent / "cleaned_dataset"
     info = _load_json(dataset_dir / "meta" / "info.json")
     stats = _load_json(dataset_dir / "meta" / "stats.json")
+    # ingest 会把批级轮次元数据写在报告同目录；手工生成卡片时也默认就近读取
+    flywheel_path = Path(args.flywheel).expanduser().resolve() if args.flywheel \
+        else report_path.parent / "flywheel.json"
+    flywheel = _load_json(flywheel_path)
 
     out_path = Path(args.out).expanduser().resolve() if args.out \
         else report_path.parent / "DATASET_CARD.md"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(build_card(report, info, stats), encoding="utf-8")
+    out_path.write_text(build_card(report, info, stats, flywheel), encoding="utf-8")
     print(f"卡片已生成：{out_path}")
     return 0
 

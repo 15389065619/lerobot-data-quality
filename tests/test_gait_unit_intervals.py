@@ -114,6 +114,17 @@ def test_bvh_report_emits_rule_intervals(tmp_path: Path):
     assert report["summary_intervals_by_rule"]["joint_rotation_limit"] == 1
 
 
+def test_skip_spatial_keeps_scale_dependent_rules_out(tmp_path: Path):
+    """单位未标定时必须能整段跳过空间规则，否则速度阈值按错误单位算。"""
+    (tmp_path / "bent.bvh").write_text(
+        BVH_TEMPLATE.format(row=BENT_ROW), encoding="utf-8")
+    report = run_bvh_report(tmp_path, tmp_path / "out.json", skip_spatial=True)
+    episode = report["episodes"][0]
+    assert "foot_skating" not in episode["findings"]
+    assert "flight_phase" not in episode["findings"]
+    assert any("skip-spatial" in note for note in episode["notes"])
+
+
 def test_point_report_emits_marker_dropout_intervals(tmp_path: Path):
     src = tmp_path / "points"
     src.mkdir()

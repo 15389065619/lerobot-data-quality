@@ -35,6 +35,9 @@ from .validator.types import RULE_MAP
 #: 这些处置会阻断训练（repair / review 不阻断，只告警）
 BLOCKING_DISPOSITIONS = ("drop",)
 
+#: 数据集级问题里会直接把训练数据带偏的代码；其余只告警
+BLOCKING_DATASET_ISSUES = frozenset({"meta_index_inconsistent"})
+
 
 class DirtyDatasetError(RuntimeError):
     """数据集存在必须处理的问题；strict 模式下抛出。"""
@@ -87,6 +90,61 @@ def _episode_issues(res, decision, severity: str) -> dict[str, Any]:
     }
 
 
+def _dataset_level_issues(dataset, validation) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """把 schema 契约与数据集级问题转成阻断/告警条目。
+
+    预检是训练前最后一道门：schema error 与全局 index 断链会让官方 loader
+    静默错位，必须在 strict 下阻断，而不是只看 episode 级 disposition。
+    """
+    blocking: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    schema_error_columns: set[str] = set()
+
+    def _entry(severity: str, code: str, label: str, action: Any, detail: Any) -> dict[str, Any]:
+        return {
+            "episode_index": None,
+            "frame_count": 0,
+            "disposition": None,
+            "severity": severity,
+            "codes": [code],
+            "labels": [label],
+            "action": action,
+            "detail": detail,
+        }
+
+    for item in getattr(dataset, "schema_contract", []) or []:
+        severity = str(item.get("severity") or "warning")
+        entry = _entry(
+            severity,
+            "schema_contract",
+            f"schema: {item.get('column')}",
+            item.get("rule"),
+            item.get("actual"),
+        )
+        if severity == "error":
+            blocking.append(entry)
+            schema_error_columns.add(str(item.get("column")))
+        else:
+            warnings.append(entry)
+
+    for issue in getattr(validation, "dataset_issues", []) or []:
+        code = str(getattr(issue, "code", "dataset_issue"))
+        # schema 审计已经把 index 契约错误置顶阻断，这里不重复计数
+        if code == "meta_index_inconsistent" and "index" in schema_error_columns:
+            continue
+        blocking_issue = code in BLOCKING_DATASET_ISSUES
+        entry = _entry(
+            "error" if blocking_issue else "warning",
+            code,
+            str(getattr(issue, "label", code)),
+            getattr(issue, "repair", None),
+            getattr(issue, "detail", None),
+        )
+        (blocking if blocking_issue else warnings).append(entry)
+
+    return blocking, warnings
+
+
 def precheck(
     dataset_path: str | Path,
     *,
@@ -98,7 +156,7 @@ def precheck(
     """只读预检：不写任何文件、不修改数据集，返回结论。
 
     Args:
-        strict: True 时只要存在 drop 级 episode 就抛 DirtyDatasetError。
+        strict: True 时只要存在 drop 级 episode 或数据集级阻断就抛 DirtyDatasetError。
         on_review: 未经人工复核的 warning 如何处置（keep/drop），与主流程一致。
     """
     dataset = load_dataset(dataset_path, max_episodes=max_episodes, load_frames=False)
@@ -122,17 +180,31 @@ def precheck(
         elif res.reasons:
             warnings.append(_episode_issues(res, decision, severity))
 
+    dataset_blocking, dataset_warnings = _dataset_level_issues(dataset, validation)
+    blocking.extend(dataset_blocking)
+    warnings.extend(dataset_warnings)
+
     ok = not blocking
     if ok:
         message = f"预检通过：{validation.total_episodes} 个 episode / {total_frames} 帧可用"
         if warnings:
-            message += f"（{len(warnings)} 个 episode 有告警，建议跑完整流水线修复）"
+            message += f"（{len(warnings)} 项告警，建议跑完整流水线修复）"
     else:
         # --on-review keep 本来就是默认值，默认路径下它不是「放宽」手段，只在
         # 用户显式传了 drop 时才给出这条提示。
         relax = "，或加 --on-review keep 放宽" if on_review == "drop" else ""
-        message = (f"预检未通过：{len(blocking)}/{validation.total_episodes} 个 episode 需丢弃，"
-                   f"涉及 {sum(i['frame_count'] for i in blocking)} 帧。"
+        episode_blocks = [i for i in blocking if i.get("episode_index") is not None]
+        dataset_blocks = [i for i in blocking if i.get("episode_index") is None]
+        parts: list[str] = []
+        if episode_blocks:
+            parts.append(
+                f"{len(episode_blocks)}/{validation.total_episodes} 个 episode 需丢弃，"
+                f"涉及 {sum(i['frame_count'] for i in episode_blocks)} 帧"
+            )
+        if dataset_blocks:
+            labels = "、".join(sorted({lb for i in dataset_blocks for lb in i["labels"]}))
+            parts.append(f"{len(dataset_blocks)} 项数据集级阻断（{labels}）")
+        message = (f"预检未通过：{'；'.join(parts)}。"
                    f"先跑 python main.py ... --skip-clean 看完整报告{relax}")
     result = PrecheckResult(
         dataset_path=str(dataset_path),

@@ -25,17 +25,30 @@
                -> rejected      目录结构不合法（缺 meta/、格式错误）
                -> failed        流水线异常 / 超时，可用 --retry-failed 重试
 
+飞轮元数据（可选，缺失即「未知」，不影响任何现有判定）
+    批次根目录可放 flywheel.json：{"round": "r1", "policy_version": "v3",
+    "collection_mode": "intervention", "intervention_of": "r0/ep42"}；
+    命令行 --round / --policy-version / --collection-mode / --intervention-of
+    是本轮所有批的默认值，批次内文件优先。这些字段只进 ledger、报告与卡片，
+    不参与分类、幂等和退出码。每轮结束写 <work>/flywheel_report.json，
+    记录本轮构成（来源/模式/被纠正清单）与相对上一轮的增量。
+
 用法
     python -m pipeline.ingest --inbox ./inbox --work ./ingest_work
     python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --status
     python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --dry-run
     python -m pipeline.ingest --inbox ./inbox --work ./ingest_work --retry-failed
+    python -m pipeline.ingest --inbox ./inbox --work ./ingest_work \\
+        --round r1 --policy-version v3 --collection-mode teleop
 
 目录契约
     inbox/<批次>/{meta,data,videos}   # 只读，不被本工具修改
+    inbox/<批次>/flywheel.json        # 可选：批级飞轮元数据（不在 meta/ 内，不影响指纹）
     ingest_work/<批次>__<指纹8位>/     # 每批独立的 output_dir（报告/复核队列/日志）
     ingest_work/queue/{accepted,needs_review,rejected,failed}/<指纹>.json
     ingest_work/ingest_ledger.jsonl    # append-only，每批每次处理一行
+    ingest_work/flywheel/<轮次>.json  # 每轮一份快照
+    ingest_work/flywheel_report.json  # 最近一轮（同时写一份到上一条路径）
 """
 
 from __future__ import annotations
@@ -66,6 +79,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 STATUSES = ("accepted", "needs_review", "rejected", "failed")
 #: 这些状态已有定论，默认不再重跑（--force / --retry-failed 可覆盖）
 FINAL_STATUSES = ("accepted", "needs_review", "rejected")
+#: 批级飞轮元数据文件名（放在批次根目录，不参与内容指纹）
+FLYWHEEL_FILENAME = "flywheel.json"
+#: 允许的采集模式；其它值原样透传，不阻断处理
+COLLECTION_MODES = ("teleop", "autonomous", "intervention")
+#: 飞轮元数据字段（顺序即报告/卡片中的展示顺序）
+FLYWHEEL_FIELDS = ("round", "policy_version", "collection_mode", "intervention_of")
 
 
 def _now() -> str:
@@ -91,6 +110,49 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------- 飞轮元数据
+
+
+def _clean_flywheel(raw: dict[str, Any]) -> dict[str, str]:
+    """只保留已知字段的非空字符串值；未知字段忽略，缺失即未知。"""
+    meta: dict[str, str] = {}
+    for key in FLYWHEEL_FIELDS:
+        value = raw.get(key)
+        if isinstance(value, str) and value.strip():
+            meta[key] = value.strip()
+    return meta
+
+
+def resolve_flywheel_meta(
+    batch_dir: str | Path, defaults: dict[str, Any] | None = None
+) -> dict[str, str]:
+    """合并「命令行默认值」与「批次根目录 flywheel.json」，批次内文件优先。
+
+    文件不存在返回命令行默认值（可能为空）；文件损坏只告警、退回默认值，
+    不让元数据问题阻断数据接入。
+    """
+    meta = _clean_flywheel(defaults or {})
+    path = Path(batch_dir) / FLYWHEEL_FILENAME
+    if not path.is_file():
+        return meta
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        LOG.warning("批次 %s 的 %s 无法解析，已忽略：%s", Path(batch_dir).name,
+                    FLYWHEEL_FILENAME, exc)
+        return meta
+    if not isinstance(raw, dict):
+        LOG.warning("批次 %s 的 %s 不是 JSON 对象，已忽略", Path(batch_dir).name,
+                    FLYWHEEL_FILENAME)
+        return meta
+    meta.update(_clean_flywheel(raw))
+    mode = meta.get("collection_mode")
+    if mode and mode not in COLLECTION_MODES:
+        LOG.warning("批次 %s 的 collection_mode=%r 不在 %s 内，按原值记录",
+                    Path(batch_dir).name, mode, "/".join(COLLECTION_MODES))
+    return meta
 
 
 # --------------------------------------------------------------------------- 批指纹
@@ -189,6 +251,9 @@ class LedgerRecord:
     episodes: int | None = None
     frames: int | None = None
     disposition: dict[str, int] = field(default_factory=dict)
+    #: 飞轮元数据（round / policy_version / collection_mode / intervention_of），
+    #: 可为空 dict；旧记录没有该字段时按空处理
+    flywheel: dict[str, str] = field(default_factory=dict)
     exit_code: int | None = None
     elapsed_sec: float | None = None
     updated_at: str = field(default_factory=_now)
@@ -209,6 +274,7 @@ class LedgerRecord:
             "episodes": self.episodes,
             "frames": self.frames,
             "disposition": self.disposition,
+            "flywheel": self.flywheel,
             "exit_code": self.exit_code,
             "elapsed_sec": self.elapsed_sec,
             "updated_at": self.updated_at,
@@ -374,12 +440,15 @@ def ingest_one(
     force: bool = False,
     timeout: float | None = None,
     runner: Callable[..., PipelineRun] | None = None,
+    flywheel: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """处理单个批次：跑流水线 → 定性 → 写 ledger 与队列指针。
 
     runner 参数只为测试注入；生产路径就是 run_pipeline。
+    flywheel 为空 dict 表示该批没有轮次元数据（旧批次 / 未提供）。
     """
     batch = Path(batch_dir)
+    flywheel_meta = _clean_flywheel(flywheel or {})
     batch_id = f"{batch.name}__{fingerprint[:8]}"
     output_dir = work_root / batch_id
     if force and output_dir.exists():
@@ -398,12 +467,16 @@ def ingest_one(
         record = LedgerRecord(
             fingerprint=fingerprint, batch=batch.name, status="failed",
             dataset_path=str(batch.resolve()), output_dir=str(output_dir),
-            reason=f"编排异常: {type(exc).__name__}: {exc}",
+            reason=f"编排异常: {type(exc).__name__}: {exc}", flywheel=flywheel_meta,
         )
         ledger.append(record)
         write_pointer(queue_root, record.as_dict())
         LOG.error("批次 %s 编排失败: %s", batch.name, exc)
         return record.as_dict()
+
+    if flywheel_meta:
+        # 落一份到本批 output_dir：卡片按同目录就近读取，也便于人工审计
+        _write_json_atomic(output_dir / FLYWHEEL_FILENAME, flywheel_meta)
 
     elapsed = round(time.time() - started, 2)
     report = _read_quality_report(output_dir)
@@ -434,6 +507,7 @@ def ingest_one(
             episodes=int(summary.get("total_episodes", 0) or 0),
             frames=frames,
             disposition=disposition,
+            flywheel=flywheel_meta,
             exit_code=run.returncode,
             elapsed_sec=elapsed,
         )
@@ -441,14 +515,14 @@ def ingest_one(
         record = LedgerRecord(
             fingerprint=fingerprint, batch=batch.name, status="rejected",
             dataset_path=str(batch.resolve()), reason="输入不合法（格式/配置/路径），见日志",
-            output_dir=str(output_dir), log=str(run.log_path),
+            output_dir=str(output_dir), log=str(run.log_path), flywheel=flywheel_meta,
             exit_code=run.returncode, elapsed_sec=elapsed,
         )
     elif run.timed_out:
         record = LedgerRecord(
             fingerprint=fingerprint, batch=batch.name, status="failed",
             dataset_path=str(batch.resolve()), reason=f"流水线超时（>{timeout}s）",
-            output_dir=str(output_dir), log=str(run.log_path),
+            output_dir=str(output_dir), log=str(run.log_path), flywheel=flywheel_meta,
             exit_code=run.returncode, elapsed_sec=elapsed,
         )
     elif run.returncode in (0, 6) and summary is None:
@@ -456,7 +530,7 @@ def ingest_one(
             fingerprint=fingerprint, batch=batch.name, status="failed",
             dataset_path=str(batch.resolve()),
             reason="流水线退出成功但缺少 quality_report.json",
-            output_dir=str(output_dir), log=str(run.log_path),
+            output_dir=str(output_dir), log=str(run.log_path), flywheel=flywheel_meta,
             exit_code=run.returncode, elapsed_sec=elapsed,
         )
     else:
@@ -464,13 +538,215 @@ def ingest_one(
             fingerprint=fingerprint, batch=batch.name, status="failed",
             dataset_path=str(batch.resolve()),
             reason=f"流水线失败，退出码 {run.returncode}",
-            output_dir=str(output_dir), log=str(run.log_path),
+            output_dir=str(output_dir), log=str(run.log_path), flywheel=flywheel_meta,
             exit_code=run.returncode, elapsed_sec=elapsed,
         )
 
     ledger.append(record)
     write_pointer(queue_root, record.as_dict())
     return record.as_dict()
+
+
+# --------------------------------------------------------------------------- 飞轮报告
+
+
+def _as_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _mode_of(record: dict[str, Any]) -> str:
+    return str((record.get("flywheel") or {}).get("collection_mode") or "unknown")
+
+
+def _compact_round(report: dict[str, Any]) -> dict[str, Any]:
+    """只保留跨轮对比需要的聚合量。"""
+    return {
+        "round": report.get("round"),
+        "generated_at": report.get("generated_at"),
+        "batches": _as_int(report.get("batches")),
+        "episodes": _as_int(report.get("episodes")),
+        "frames": _as_int(report.get("frames")),
+        "status": dict(report.get("status") or {}),
+        "disposition": dict(report.get("disposition") or {}),
+    }
+
+
+def _delta(current: dict[str, Any], previous: dict[str, Any]) -> dict[str, int]:
+    out = {
+        key: _as_int(current.get(key)) - _as_int(previous.get(key))
+        for key in ("batches", "episodes", "frames")
+    }
+    for section in ("status", "disposition"):
+        for key in set(current.get(section) or {}) | set(previous.get(section) or {}):
+            out[key] = _as_int((current.get(section) or {}).get(key)) - _as_int(
+                (previous.get(section) or {}).get(key)
+            )
+    return out
+
+
+def build_flywheel_report(
+    records: list[dict[str, Any]],
+    *,
+    round_id: str | None = None,
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """汇总本轮处理的批：构成、被纠正清单、与上一轮的增量。
+
+    records 就是本轮写进 ledger 的行；缺 flywheel 字段的旧批计入 ``unknown`` 模式，
+    不做任何推断，也不参与「被纠正」列表。
+    """
+    status_counts = {status: 0 for status in STATUSES}
+    disposition = {"keep": 0, "repair": 0, "review": 0, "drop": 0}
+    episodes = frames = 0
+    by_mode: dict[str, dict[str, Any]] = {}
+    sources: list[dict[str, Any]] = []
+    interventions: list[dict[str, Any]] = []
+
+    for record in records:
+        status = str(record.get("status") or "failed")
+        status_counts[status] = status_counts.get(status, 0) + 1
+        record_episodes = _as_int(record.get("episodes"))
+        record_frames = _as_int(record.get("frames"))
+        episodes += record_episodes
+        frames += record_frames
+
+        record_disposition = record.get("disposition") or {}
+        for key in disposition:
+            disposition[key] += _as_int(record_disposition.get(key))
+
+        mode = _mode_of(record)
+        bucket = by_mode.setdefault(
+            mode, {"batches": 0, "episodes": 0, "frames": 0,
+                   "disposition": {key: 0 for key in disposition}}
+        )
+        bucket["batches"] += 1
+        bucket["episodes"] += record_episodes
+        bucket["frames"] += record_frames
+        for key in disposition:
+            bucket["disposition"][key] += _as_int(record_disposition.get(key))
+
+        meta = record.get("flywheel") or {}
+        sources.append({
+            "batch": record.get("batch"),
+            "status": status,
+            "mode": mode,
+            "round": meta.get("round"),
+            "policy_version": meta.get("policy_version"),
+            "episodes": record_episodes,
+        })
+        if meta.get("collection_mode") == "intervention" or meta.get("intervention_of"):
+            interventions.append({
+                "batch": record.get("batch"),
+                "intervention_of": meta.get("intervention_of"),
+                "policy_version": meta.get("policy_version"),
+                "status": status,
+            })
+
+    rounds = sorted({str((r.get("flywheel") or {}).get("round")) for r in records}
+                    - {"None"})
+    policy_versions = sorted({str((r.get("flywheel") or {}).get("policy_version"))
+                              for r in records} - {"None"})
+    current = {
+        "round": round_id or (rounds[0] if len(rounds) == 1 else None),
+        "policy_versions": policy_versions,
+        "batches": len(records),
+        "episodes": episodes,
+        "frames": frames,
+        "status": status_counts,
+        "disposition": disposition,
+        "by_mode": by_mode,
+        "sources": sources,
+        "interventions": interventions,
+        "previous": _compact_round(previous) if previous else None,
+        "delta": None,
+        "generated_at": _now(),
+    }
+    if previous:
+        current["delta"] = _delta(current, current["previous"])
+    return current
+
+
+def load_previous_report(work_root: str | Path) -> dict[str, Any] | None:
+    """读上一次运行留下的 flywheel_report.json；没有或损坏时返回 None。"""
+    path = Path(work_root) / "flywheel_report.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _single_round(records: list[dict[str, Any]]) -> str | None:
+    """本次运行的批恰好都属于同一轮时返回该轮次，否则 None（不猜）。"""
+    rounds = {
+        str((record.get("flywheel") or {}).get("round"))
+        for record in records
+    } - {"None"}
+    return rounds.pop() if len(rounds) == 1 else None
+
+
+def round_records(ledger: IngestLedger, round_id: str) -> list[dict[str, Any]]:
+    """从 ledger 取某一轮的全部批次（同一批名以最后写入者为准）。
+
+    快照描述的是「整轮」而不是「本次运行」：cron 用 --retry-failed 补跑、
+    或分几次 --limit 接入时，本次运行只含少量批，直接拿本次记录写快照会把
+    同轮先前成功的批挤掉。按批名去重，避免内容变更后重新投递（新指纹）的
+    同一批被重复计数。
+    """
+    per_batch: dict[str, dict[str, Any]] = {}
+    for record in ledger.latest().values():
+        if str((record.get("flywheel") or {}).get("round") or "") != round_id:
+            continue
+        name = str(record.get("batch") or "")
+        current = per_batch.get(name)
+        if current is None or str(record.get("updated_at") or "") >= str(
+            current.get("updated_at") or ""
+        ):
+            per_batch[name] = record
+    return [per_batch[name] for name in sorted(per_batch)]
+
+
+def load_previous_round_report(
+    work_root: str | Path, *, exclude_round: str | None = None
+) -> dict[str, Any] | None:
+    """取「上一个不同轮次」的快照作为对比基准。
+
+    同一轮重跑时不能拿自己当 previous，否则 delta 恒为 0，还会掩盖真实变化。
+    exclude_round 为空（本轮没有轮次标识）时退回读最新的 flywheel_report.json。
+    """
+    work = Path(work_root)
+    if exclude_round is None:
+        return load_previous_report(work)
+    rounds_dir = work / "flywheel"
+    candidates: list[dict[str, Any]] = []
+    if rounds_dir.is_dir():
+        for path in rounds_dir.glob("*.json"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(data, dict) and data.get("round") != exclude_round:
+                candidates.append(data)
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: str(item.get("generated_at") or ""))
+    return candidates[-1]
+
+
+def write_flywheel_report(work_root: str | Path, report: dict[str, Any]) -> Path:
+    """写本轮快照 + 最新指针；轮次名会做文件名安全化。"""
+    work = Path(work_root)
+    rounds_dir = work / "flywheel"
+    rounds_dir.mkdir(parents=True, exist_ok=True)
+    label = str(report.get("round") or report.get("generated_at") or "latest")
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in label)
+    path = rounds_dir / f"{safe}.json"
+    _write_json_atomic(path, report)
+    _write_json_atomic(work / "flywheel_report.json", report)
+    return path
 
 
 # --------------------------------------------------------------------------- CLI
@@ -534,6 +810,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=None, help="单批流水线超时秒数")
     ap.add_argument("--force", action="store_true", help="无视 ledger 已定论的状态，全部重跑")
     ap.add_argument("--retry-failed", action="store_true", help="重跑上次失败的批")
+    ap.add_argument("--round", default=None,
+                    help="本轮轮次标识（如 r1），作为各批默认值写入 ledger 与飞轮报告")
+    ap.add_argument("--policy-version", default=None,
+                    help="本轮数据对应的训练策略版本（如 v3），批内 flywheel.json 可覆盖")
+    ap.add_argument("--collection-mode", choices=COLLECTION_MODES, default=None,
+                    help="采集模式：teleop / autonomous / intervention")
+    ap.add_argument("--intervention-of", default=None,
+                    help="干预数据所纠正的对象（如 r0/ep42）")
     ap.add_argument("--dry-run", action="store_true", help="只发现和展示计划，不跑流水线、不写 ledger")
     ap.add_argument("--status", action="store_true", help="只打印 ledger 汇总，不处理任何批")
     ap.add_argument("--verbose", "-v", action="store_true", help="输出 DEBUG 日志")
@@ -579,6 +863,14 @@ def main(argv: list[str] | None = None) -> int:
 
     latest = ledger.latest()
     processed = skipped = failed = 0
+    # 命令行只提供本轮默认值，批次根目录的 flywheel.json 优先
+    flywheel_defaults = {
+        "round": args.round,
+        "policy_version": args.policy_version,
+        "collection_mode": args.collection_mode,
+        "intervention_of": args.intervention_of,
+    }
+    run_records: list[dict[str, Any]] = []
 
     for batch in batches:
         if args.limit is not None and processed >= args.limit:
@@ -614,14 +906,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [would-{action}] {batch.name} {fingerprint[:8]}{previous_label}")
             continue
 
+        flywheel_meta = resolve_flywheel_meta(batch, flywheel_defaults)
+
         if batch_error is not None:
             record = LedgerRecord(
                 fingerprint=fingerprint, batch=batch.name, status="rejected",
                 dataset_path=str(batch.resolve()), reason=f"批结构不合法: {batch_error}",
+                flywheel=flywheel_meta,
             )
             ledger.append(record)
             write_pointer(queue_root, record.as_dict())
             latest[fingerprint] = record.as_dict()
+            run_records.append(record.as_dict())
             processed += 1
             print(f"  [rejected] {batch.name}: {batch_error}")
             continue
@@ -638,9 +934,11 @@ def main(argv: list[str] | None = None) -> int:
             with_plots=args.with_plots,
             force=args.force,
             timeout=args.timeout,
+            flywheel=flywheel_meta,
         )
         processed += 1
         latest[fingerprint] = record
+        run_records.append(record)
         if record["status"] == "failed":
             failed += 1
         print(f"  [{record['status']}] {batch.name}: {record['reason']}")
@@ -650,6 +948,22 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(f"本轮处理 {processed} 个批，跳过 {skipped} 个（快照: {ledger_path}）")
     print("累计状态：" + "  ".join(f"{status}={counts.get(status, 0)}" for status in STATUSES))
+    if run_records:
+        # 本轮可能分多次接入（--retry-failed / --limit / 同轮补投），快照按
+        # ledger 里的「整轮」聚合，而不是只看本次运行的记录。
+        resolved_round = args.round or _single_round(run_records)
+        report_records = run_records
+        if resolved_round:
+            same_round = round_records(ledger, resolved_round)
+            if same_round:
+                report_records = same_round
+        report = build_flywheel_report(
+            report_records, round_id=resolved_round,
+            previous=load_previous_round_report(work, exclude_round=resolved_round),
+        )
+        report_path = write_flywheel_report(work, report)
+        print(f"飞轮报告: {report_path}（{report['batches']} 批 / {report['episodes']} ep"
+              f" / 干预 {len(report['interventions'])} 条）")
     if counts.get("needs_review"):
         print(f"待复核指针: {queue_root / 'needs_review'}")
     if failed:

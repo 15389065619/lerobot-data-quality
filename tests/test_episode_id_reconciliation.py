@@ -63,6 +63,52 @@ def test_mapping_restores_task_lookup(tmp_path):
     assert all(dataset.task_of(ep) for ep in dataset.episode_indices)
 
 
+def _ambiguous_dataset(root):
+    """构造两侧编号不同且证据不足（ambiguous）的数据集。"""
+    path = root / "meta" / "episodes" / "chunk-000" / "file-000.parquet"
+    df = pq.read_table(path).to_pandas().sort_values("episode_index").reset_index(drop=True)
+    df["length"] = df["length"].to_numpy()[::-1]
+    df["episode_index"] = [420010 + i * 10 for i in range(len(df))]
+    pq.write_table(pa.Table.from_pandas(df, preserve_index=False), path)
+
+
+def test_streaming_and_full_agree_on_ambiguous_episode_ids(tmp_path):
+    """ambiguous 时流式与全量必须使用同一套 data 侧编号。
+
+    旧行为：流式没有 frames，episode_indices 回退到 meta 编号，结果 key
+    同时出现 0..5 和 420010..，并给 meta 侧凭空造出 episode_read_error。
+    """
+    root = build_dataset(tmp_path / "ds", _episodes())
+    _ambiguous_dataset(root)
+    cfg = load_config(robot_type="test_robot")
+
+    full = validate_dataset(load_dataset(root), cfg)
+    streamed = validate_dataset(load_dataset(root, load_frames=False), cfg, streaming=True)
+
+    assert sorted(full.results) == list(range(6))
+    assert sorted(streamed.results) == list(range(6))
+    assert not any("episode_read_error" in r.reasons for r in streamed.results.values())
+    assert [full.results[ep].frame_count for ep in range(6)] == [
+        streamed.results[ep].frame_count for ep in range(6)
+    ]
+
+
+def test_max_episodes_uses_data_ids_in_both_modes(tmp_path):
+    """--max_episodes 在 ambiguous 下也不能拿 meta 编号去过滤 data 行。"""
+    root = build_dataset(tmp_path / "ds", _episodes())
+    _ambiguous_dataset(root)
+    cfg = load_config(robot_type="test_robot")
+
+    for load_frames in (False, True):
+        dataset = load_dataset(root, max_episodes=2, load_frames=load_frames)
+        validation = validate_dataset(dataset, cfg, streaming=not load_frames)
+        assert dataset.episode_indices == [0, 1]
+        assert sorted(validation.results) == [0, 1]
+        assert not any(
+            "episode_read_error" in r.reasons for r in validation.results.values()
+        )
+
+
 def test_unmappable_id_space_is_not_evaluable(tmp_path):
     """两侧编号不同且证据不足时，定位类检查必须标记「不可评估」，不能报成数据异常。"""
     root = build_dataset(tmp_path / "ds", _episodes())

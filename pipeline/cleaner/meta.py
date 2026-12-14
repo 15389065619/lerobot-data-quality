@@ -29,6 +29,70 @@ from .util import set_column, vec
 LOG = logging.getLogger(__name__)
 
 
+def prune_absent_video_features(out_root: Path) -> list[str]:
+    """剔除「info 声明为 video、但产物里一个 mp4 都没有」的特征。
+
+    源数据集常见一种损坏：info.json 声明了多路相机，实际只交付了一路视频。
+    产物若原样保留声明，官方 DatasetReader 会在找缺失文件时直接报错。这里把
+    这些特征从 info、meta/episodes 的 ``videos/<cam>/*`` 列以及 stats 中一并
+    移除，并返回被移除的特征名，供调用方写进留痕。
+
+    只处理「整路视频全缺」的情况；部分 episode 缺某路相机属于逐集问题，
+    仍交给 ``video_missing`` 规则逐集复核，不做全局删除。
+    """
+    info_path = out_root / "meta" / "info.json"
+    if not info_path.is_file():
+        return []
+    try:
+        info = json.loads(info_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    features = info.get("features") or {}
+    absent = sorted(
+        cam for cam, spec in features.items()
+        if isinstance(spec, dict) and spec.get("dtype") == "video"
+        # v3.0 是 videos/<cam>/chunk-*/file-*.mp4；v2.x 是
+        # videos/chunk-*/<cam>/episode_*.mp4。直接按路径里是否出现相机目录名
+        # 判断，两种布局都能命中。
+        and not any(cam in p.parts for p in (out_root / "videos").rglob("*.mp4"))
+    )
+    if not absent:
+        return []
+
+    for cam in absent:
+        features.pop(cam, None)
+    info["features"] = features
+    info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # v3.0 的 per-episode 视频窗口列；v2 的 episodes.jsonl 没有这些列，无需处理。
+    meta_dir = out_root / "meta" / "episodes"
+    if meta_dir.is_dir():
+        for f in sorted(meta_dir.rglob("*.parquet")):
+            try:
+                table = pq.read_table(f)
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("剔除缺失视频特征时读取 %s 失败: %s", f, exc)
+                continue
+            drop = [c for c in table.column_names
+                    if any(c.startswith(f"videos/{cam}/") for cam in absent)]
+            if drop:
+                pq.write_table(table.drop_columns(drop), f)
+
+    stats_path = out_root / "meta" / "stats.json"
+    if stats_path.is_file():
+        try:
+            stats = json.loads(stats_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            stats = None
+        if isinstance(stats, dict) and any(cam in stats for cam in absent):
+            for cam in absent:
+                stats.pop(cam, None)
+            stats_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    LOG.warning("已从产物中剔除声明但无视频文件的相机特征: %s", ", ".join(absent))
+    return absent
+
+
 def _load_source_episodes(dataset: LeRobotDatasetView) -> pa.Table | None:
     """读取源 episodes 元数据：优先 v3 parquet，回退 v2.1 jsonl。"""
     ep_dir = dataset.root / "meta" / "episodes"
