@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-529%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-576%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -114,11 +114,45 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 
 点云、并发、容错续传、19 个数据集审计与已知边界见 [docs/EVAL.md](docs/EVAL.md)。清洗收益只报可复现的代理指标，不声称精度提升。
 
+## 分布式演进（为什么没上 Spark / Ray）
+
+当前是单机 pandas + pyarrow，多进程只用在质检扫描。分片边界已经抽出并固定：
+
+- [pipeline/shard.py](pipeline/shard.py) 定义 `ShardProcessor`（一批行进、一批结论出）与 `run_shards`：执行侧有两个 backend——主进程按 batch 流式读（内存有界）、进程池按 row group 并发。点云扫描的串行与并发共享同一份判据，语义由 [tests/test_shard.py](tests/test_shard.py) 固定；
+- 换 Ray Data `map_batches` 或跨机进程池只需另写一个 driver，业务算子不动。
+
+**清洗写盘路径**不走这条边界，但已按 parquet 分片并发：`hold-last-good` 只依赖同文件、同 episode 的上一好帧（原实现就是每文件重置状态），所以分片之间互相独立，结论与串行逐位一致；子进程只写 `.tmp`，原子替换统一由主进程完成（`tests/test_pointcloud.py::test_clean_workers_match_serial` 固定）。
+
+不上 Spark 是量过之后的取舍：
+
+| 观测 | 实测 | 结论 |
+|---|---|---|
+| 点云扫描（18374 帧 / 50 episode） | 单进程 178 s → 体素哈希后 70 s；8 进程 20 s（较优化前串行 8.9×），两种 backend 结论逐位一致 | 纯 CPU、无共享状态，属分片并行 + 单帧算法成本问题，不是 shuffle/join 问题 |
+| 单帧成本构成 | 优化前 8.9 ms，其中邻域计数 7.8 ms（88%） | 瓶颈在单个算法函数，加机器之前先改算法：体素哈希把这一项压到 2.0 ms |
+| 单数据集规模 | ≤128 万帧 / 14 GB | 元数据层（报告/复核/ledger）是结构化聚合，pyarrow 秒级；换引擎只能加速次要部分 |
+
+另有两条工程理由：规则是自定义 numpy（邻域配对、去重），进 Spark 只能走 Python UDF，要付序列化往返且吃不到内置函数的向量化路径；跨帧规则与占位逻辑需要 `mapWithState` 一类的状态算子加 checkpoint，复杂度净增而收益为零。
+
+判据写死：并行度不够时优先加 backend（Ray / 跨机进程池），只有当跨数据集 join、聚合超过单机内存时才重新评估 Spark。
+
+## 元数据检索（可选，DuckDB）
+
+产物都是文件（`review_queue.csv` / `quality_report.json` / `ingest_ledger.jsonl` / 数据集 parquet），[pipeline/catalog.py](pipeline/catalog.py) 用 DuckDB 把它们原地注册成只读视图，跨运行检索不需要任何 ETL：
+
+```bash
+pip install -e .[catalog]
+lerobot-data-quality-catalog --outputs outputs --dataset data/gym_xarm_pointcloud --list
+lerobot-data-quality-catalog --outputs outputs --sql \
+  "select filename, count(*) from reviews where coalesce(reviewer_disposition,'') <> '' group by 1"
+```
+
+视图：`reviews` / `reports` / `ledger` / `frames`（`frames` 惰性扫 parquet，可只选需要的列做 join）。duckdb 是可选依赖，不装不影响主链路。
+
 ## 更多能力
 
 | 能力 | 说明 |
 |---|---|
-| 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗；不可修复帧用同 episode 最近好帧占位，保持与视频、state 行对齐 |
+| 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗：8 条几何/颜色/时序规则；邻域计数用体素哈希（`O(n²)` → `O(n·k)`，与全配对逐点一致），单帧成本 8.9 → 3.1 ms；位置度量按去重后取中位数、优先只用工作空间内点，重复点不会被误判成位移，整帧刚体漂移判 `pc_temporal_jump` → review 且不改数据；清洗按 parquet 分片并发、主进程原子替换；不可修复帧用同 episode 最近好帧占位，保持与视频、state 行对齐 |
 | 数据源适配 | `adapters/`：ROS Bag（`.bag` / rosbag2 / `.mcap`，`pip install lerobot-data-quality[rosbag]`）、FZMotion 动捕 CSV、MotionDecode G1 轨迹 CSV；C3D → marker 长表（`verticals.gait_unit.c3d_to_csv`，`pip install lerobot-data-quality[c3d]`） |
 | 光捕第二产线 | `verticals/gait_unit/`：两级 IR、三层 Tier 规则，LAFAN1 全库校准；`lerobot-data-quality-bvh` 可直接扫描 BVH 目录出质检报告 |
 | Web Dashboard | `python ui/dashboard_server.py --dataset_path ... --output_dir ... --open`，按档位过滤、多维曲线、视频拖动预览 |
@@ -127,6 +161,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | 修复策略学习 | `python -m pipeline.tuning` 按人工复核率给出 YAML patch，人工评审后才合并 |
 | 回流接入 | `python -m pipeline.ingest --inbox ./inbox --work ./ingest_work`：一批一目录，内容指纹幂等，accepted / needs_review / rejected / failed 状态机，坏批不阻断 |
 | 数据飞轮 | 批次可带 `flywheel.json`（轮次 / 策略版本 / 采集模式 / 被纠正对象），每轮产出 `flywheel_report.json`，卡片与版本快照可绑定轮次 |
+| 元数据 SQL 检索 | `lerobot-data-quality-catalog`：DuckDB 只读视图（`pip install lerobot-data-quality[catalog]`），跨运行 join 复核队列 / 报告 / ledger / 帧表，零 ETL |
 
 ## 常用命令
 
@@ -138,7 +173,7 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 | `--config` | 内置默认 | 策略 YAML/JSON（按 robot_type 覆盖，含 `scale_policy`） |
 | `--overrides` | 无 | 人工复核结果 CSV 回灌 |
 | `--on-review` | `keep` | 未复核的 warning 如何处置（keep / drop） |
-| `--workers` | 1 | 并发进程数（仅质检阶段） |
+| `--workers` | 1 | 并发进程数（episode 质检、点云扫描与点云清洗；清洗的落盘仍由主进程原子替换） |
 | `--streaming` | 关 | 流式分片扫描，自动跳过清洗；缺 `tasks` 列的数据集会误报 `missing_task`（预检同），结论以全量模式为准 |
 | `--incremental` / `--force` | 关 | 增量复用 / 忽略缓存强制重跑 |
 | `--skip-clean` / `--skip-plots` / `--skip-pointcloud` | 关 | 跳过对应阶段 |
@@ -208,7 +243,7 @@ python -m verticals.gait_unit.report \
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 562 passed
+python -m pytest tests      # 576 passed, 1 skipped
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
