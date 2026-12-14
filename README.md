@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/15389065619/lerobot-data-quality/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
-![tests](https://img.shields.io/badge/tests-576%20passed-brightgreen)
+![tests](https://img.shields.io/badge/tests-584%20passed-brightgreen)
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -114,6 +114,12 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 
 点云、并发、容错续传、19 个数据集审计与已知边界见 [docs/EVAL.md](docs/EVAL.md)。清洗收益只报可复现的代理指标，不声称精度提升。
 
+耗时数字可用 [benchmarks/bench_pointcloud.py](benchmarks/bench_pointcloud.py) 复跑（只读源数据集，清洗写临时目录）：
+
+```bash
+python benchmarks/bench_pointcloud.py --dataset data/gym_xarm_pointcloud --workers 8
+```
+
 ## 分布式演进（为什么没上 Spark / Ray）
 
 当前是单机 pandas + pyarrow，多进程只用在质检扫描。分片边界已经抽出并固定：
@@ -129,9 +135,12 @@ docker run --rm -v /path/to/dataset:/data:ro -v /path/to/outputs:/outputs \
 |---|---|---|
 | 点云扫描（18374 帧 / 50 episode） | 单进程 178 s → 体素哈希后 70 s；8 进程 20 s（较优化前串行 8.9×），两种 backend 结论逐位一致 | 纯 CPU、无共享状态，属分片并行 + 单帧算法成本问题，不是 shuffle/join 问题 |
 | 单帧成本构成 | 优化前 8.9 ms，其中邻域计数 7.8 ms（88%） | 瓶颈在单个算法函数，加机器之前先改算法：体素哈希把这一项压到 2.0 ms |
+| 清洗重写（18374 帧，强制 100 帧走修复） | 串行 62.3 s → 6 进程 43.4 s（1.4×） | 读盘 + 写盘占主导，加速比受 IO 限制；结论仍与串行逐位一致 |
 | 单数据集规模 | ≤128 万帧 / 14 GB | 元数据层（报告/复核/ledger）是结构化聚合，pyarrow 秒级；换引擎只能加速次要部分 |
 
 另有两条工程理由：规则是自定义 numpy（邻域配对、去重），进 Spark 只能走 Python UDF，要付序列化往返且吃不到内置函数的向量化路径；跨帧规则与占位逻辑需要 `mapWithState` 一类的状态算子加 checkpoint，复杂度净增而收益为零。
+
+以上数字由 [benchmarks/bench_pointcloud.py](benchmarks/bench_pointcloud.py) 产出，可随时复跑核对。
 
 判据写死：并行度不够时优先加 backend（Ray / 跨机进程池），只有当跨数据集 join、聚合超过单机内存时才重新评估 Spark。
 
@@ -152,7 +161,7 @@ lerobot-data-quality-catalog --outputs outputs --sql \
 
 | 能力 | 说明 |
 |---|---|
-| 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗：8 条几何/颜色/时序规则；邻域计数用体素哈希（`O(n²)` → `O(n·k)`，与全配对逐点一致），单帧成本 8.9 → 3.1 ms；位置度量按去重后取中位数、优先只用工作空间内点，重复点不会被误判成位移，整帧刚体漂移判 `pc_temporal_jump` → review 且不改数据；清洗按 parquet 分片并发、主进程原子替换；不可修复帧用同 episode 最近好帧占位，保持与视频、state 行对齐 |
+| 3D 点云 | `[N, D]` 特征按 batch 流式质检 + 清洗：8 条几何/颜色/时序规则；邻域计数用体素哈希（`O(n²)` → `O(n·k)`，与全配对逐点一致），单帧成本 8.9 → 3.1 ms；位置度量按去重后取中位数、优先只用工作空间内点，重复点不会被误判成位移，整帧刚体漂移判 `pc_temporal_jump` → review 且不改数据；清洗按 parquet 分片并发、主进程原子替换；四档计数互斥（review 不计入保留），复核队列带 `reviewer`/`reviewed_at` 审计列；episode 跨分片时显式告警；9 类缺陷注入固化为 [tests/test_injection.py](tests/test_injection.py) |
 | 数据源适配 | `adapters/`：ROS Bag（`.bag` / rosbag2 / `.mcap`，`pip install lerobot-data-quality[rosbag]`）、FZMotion 动捕 CSV、MotionDecode G1 轨迹 CSV；C3D → marker 长表（`verticals.gait_unit.c3d_to_csv`，`pip install lerobot-data-quality[c3d]`） |
 | 光捕第二产线 | `verticals/gait_unit/`：两级 IR、三层 Tier 规则，LAFAN1 全库校准；`lerobot-data-quality-bvh` 可直接扫描 BVH 目录出质检报告 |
 | Web Dashboard | `python ui/dashboard_server.py --dataset_path ... --output_dir ... --open`，按档位过滤、多维曲线、视频拖动预览 |
@@ -243,7 +252,7 @@ python -m verticals.gait_unit.report \
 
 ```bash
 pip install -e .[dev]
-python -m pytest tests      # 576 passed, 1 skipped
+python -m pytest tests      # 584 passed, 1 skipped
 ```
 
 CI 在 Python 3.10 / 3.11 / 3.12 上跑全量测试，分支覆盖率门槛 64%。
