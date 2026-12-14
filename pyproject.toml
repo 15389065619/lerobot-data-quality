@@ -34,6 +34,9 @@ viz = ["rerun-sdk>=0.20"]        # 仅 Rerun 回放（verticals.gait_unit.viewer
                                  # 可选依赖，不装不影响质检链路。安装：pip install lerobot-data-quality[viz]
 c3d = ["c3d>=0.4"]               # 仅 C3D → marker 长表转换（verticals.gait_unit.c3d_to_csv）
                                  # 需要；不装不影响其它链路。安装：pip install lerobot-data-quality[c3d]
+catalog = ["duckdb>=1.1"]        # 仅 SQL 只读 catalog（pipeline.catalog）需要；
+                                 # 把 review_queue / 报告 / ledger 原地注册成视图，零 ETL。
+                                 # 安装：pip install lerobot-data-quality[catalog]
 
 [project.urls]
 Homepage = "https://github.com/15389065619/lerobot-data-quality"
@@ -47,6 +50,7 @@ lerobot-data-quality-version = "pipeline.versions:main"
 lerobot-data-quality-tune = "pipeline.tuning:main"
 lerobot-data-quality-dashboard = "ui.dashboard_server:main"
 lerobot-data-quality-ingest = "pipeline.ingest:main"
+lerobot-data-quality-catalog = "pipeline.catalog:main"
 lerobot-data-quality-bvh = "verticals.gait_unit.bvh_report:main"
 lerobot-data-quality-view = "verticals.gait_unit.viewer:main"
 
