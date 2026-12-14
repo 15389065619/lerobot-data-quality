@@ -304,6 +304,8 @@ def test_clean_workers_match_serial(tmp_path: Path):
     assert (serial.removed_points, serial.added_points) == (parallel.removed_points, parallel.added_points)
     assert sorted(serial.warnings) == sorted(parallel.warnings)
     assert parallel.verification.get("ok"), parallel.verification
+    # 单 episode 被切成两个分片：hold-last-good 在边界重置，必须显式告警而不是静默
+    assert any("跨 parquet 分片" in w for w in serial.warnings), serial.warnings
 
     def _cells(out_root: str) -> list[np.ndarray]:
         out = Path(out_root) / "data" / "chunk-000"

@@ -112,9 +112,13 @@ def write_review_queue(
             "metrics": json.dumps(res.metrics, ensure_ascii=False, default=str),
             "reviewer_disposition": "",
             "reviewer_note": "",
+            # 审计字段：谁、何时放行的这批数据（人工填写前留空，不进 read_overrides 的判据）
+            "reviewer": "",
+            "reviewed_at": "",
         })
     headers = ["episode_index", "frame_index", "severity", "reasons", "suggested_disposition",
-               "suggested_action", "metrics", "reviewer_disposition", "reviewer_note"]
+               "suggested_action", "metrics", "reviewer_disposition", "reviewer_note",
+               "reviewer", "reviewed_at"]
     with out.open("w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=headers)
         writer.writeheader()

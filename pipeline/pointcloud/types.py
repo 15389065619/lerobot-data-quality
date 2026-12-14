@@ -203,6 +203,7 @@ class PointCloudCleaningResult:
     method: str
     repaired_frames: list[FramesKey] = field(default_factory=list)
     held_frames: list[FramesKey] = field(default_factory=list)
+    reviewed_frames: list[FramesKey] = field(default_factory=list)
     kept_frames: int = 0
     removed_points: int = 0
     added_points: int = 0
@@ -219,8 +220,10 @@ class PointCloudCleaningResult:
             "method": self.method,
             "repaired_frames": [f"{e}:{f}" for e, f in self.repaired_frames],
             "held_frames": [f"{e}:{f}" for e, f in self.held_frames],
+            "reviewed_frames": [f"{e}:{f}" for e, f in self.reviewed_frames],
             "repaired_count": len(self.repaired_frames),
             "held_count": len(self.held_frames),
+            "reviewed_count": len(self.reviewed_frames),
             "kept_frames": self.kept_frames,
             "removed_points": self.removed_points,
             "added_points": self.added_points,

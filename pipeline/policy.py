@@ -75,7 +75,7 @@ REVIEW_QUEUE_FILENAME = "review_queue.csv"
 _HEADERS = [
     "episode_index", "severity", "suggested_disposition", "reasons", "fingerprints",
     "recommended_action", "frame_count", "detail", "video", "window",
-    "reviewer_disposition", "reviewer_note",
+    "reviewer_disposition", "reviewer_note", "reviewer", "reviewed_at",
 ]
 
 
@@ -650,6 +650,9 @@ def write_review_queue(
                 "window": _window_ref(dataset, ep),
                 "reviewer_disposition": "",
                 "reviewer_note": "",
+                # 审计字段：谁、何时放行的这批数据（只为留痕，不参与 read_overrides 判据）
+                "reviewer": "",
+                "reviewed_at": "",
             }
         )
     with out.open("w", encoding="utf-8-sig", newline="") as fh:

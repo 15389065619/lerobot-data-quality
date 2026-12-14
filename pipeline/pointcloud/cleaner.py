@@ -73,6 +73,7 @@ def clean_pointclouds(
     ctx = rebuild_context(validation)
     repaired = [k for k, d in decisions.items() if d.disposition == "repair"]
     held = [k for k, d in decisions.items() if d.disposition == "drop"]
+    reviewed = [k for k, d in decisions.items() if d.disposition == "review"]
 
     if target_root:
         dst_root = Path(target_root).expanduser().resolve()
@@ -86,10 +87,12 @@ def clean_pointclouds(
         method = "standalone"
 
     if not repaired and not held:
-        LOG.info("点云无需清洗：%d 帧全部保留", validation.total_frames)
+        LOG.info("点云无需清洗：%d 帧全部保留（其中 %d 帧待人工复核）",
+                 validation.total_frames, len(reviewed))
         result = PointCloudCleaningResult(
             success=True, output_root=dst_root, method="noop" if target_root else method,
-            kept_frames=validation.total_frames,
+            reviewed_frames=sorted(reviewed),
+            kept_frames=validation.total_frames - len(reviewed),
         )
         if not target_root:
             copy_data_parquets(src_root, dst_root)
@@ -102,7 +105,10 @@ def clean_pointclouds(
     result = PointCloudCleaningResult(
         success=True, output_root=dst_root, method=method,
         repaired_frames=sorted(repaired), held_frames=sorted(held),
-        kept_frames=validation.total_frames - len(repaired) - len(held),
+        reviewed_frames=sorted(reviewed),
+        # 四档互斥：review 帧不改数据，但也不属于「保留通过」，必须单独计数，
+        # 否则 kept 把 review 吃掉，报告里的四档之和会与总帧数对不上
+        kept_frames=validation.total_frames - len(repaired) - len(held) - len(reviewed),
     )
     batch_size = max(1, int(cfg_get(validation.config, "pointcloud.batch_size", 256)))
     state = {
@@ -111,11 +117,22 @@ def clean_pointclouds(
     }
     # 只把「本文件涉及的帧决策」带进任务：全量 decisions 在百万帧数据集上
     # 直接 pickle 给子进程会拖垮启动与内存，而每个分片只需要自己那部分
-    jobs = [
-        (i, str(path), _file_decisions(path, decisions),
-         str(dst_root / path.relative_to(src_root)))
-        for i, path in enumerate(files)
-    ]
+    jobs = []
+    episodes_by_file: dict[int, set[str]] = {}
+    for i, path in enumerate(files):
+        file_decisions, episodes = _file_index(path, decisions)
+        jobs.append((i, str(path), file_decisions, str(dst_root / path.relative_to(src_root))))
+        for ep in episodes:
+            episodes_by_file.setdefault(ep, set()).add(path.name)
+
+    spanning = {ep: sorted(names) for ep, names in episodes_by_file.items() if len(names) > 1}
+    if spanning:
+        sample = "；".join(f"ep {ep} 跨 {len(names)} 个文件" for ep, names in sorted(spanning.items())[:3])
+        LOG.warning("检测到 %d 个 episode 跨 parquet 分片，hold-last-good 会在分片边界重置：%s",
+                    len(spanning), sample)
+        result.warnings.append(
+            f"{len(spanning)} 个 episode 跨 parquet 分片，占位状态在分片边界重置（hold-last-good 按文件独立）：{sample}"
+        )
 
     if workers > 1 and len(jobs) > 1:
         outcomes = list(run_pool(
@@ -138,8 +155,8 @@ def clean_pointclouds(
     _attach_samples(result, validation, decisions, src_root, key, ctx, limit=5, repaired=repaired)
     _write_notes(result, validation, dst_root)
     _verify(dst_root, validation, key, result)
-    LOG.info("点云清洗完成：修复 %d 帧 / 占位 %d 帧 / 保留 %d 帧 -> %s",
-             len(repaired), len(held), result.kept_frames, dst_root)
+    LOG.info("点云清洗完成：修复 %d 帧 / 占位 %d 帧 / 待复核 %d 帧 / 保留 %d 帧 -> %s",
+             len(repaired), len(held), len(reviewed), result.kept_frames, dst_root)
     return result
 
 
@@ -152,27 +169,31 @@ def _init_clean_worker(state: dict[str, Any]) -> None:
     _CLEAN_STATE = state
 
 
-def _file_decisions(
+def _file_index(
     path: Path, decisions: dict[FramesKey, PointCloudDecision]
-) -> dict[FramesKey, PointCloudDecision]:
-    """只读索引列取出该分片涉及的帧决策。
+) -> tuple[dict[FramesKey, PointCloudDecision], set[int]]:
+    """只读索引列，取出该分片涉及的帧决策与 episode 集合。
 
     全量 decisions 在百万帧量级上直接 pickle 给子进程会拖垮启动与内存，
     而每个分片只需要自己那部分；读两列 int 的代价可以忽略。
+    episode 集合另有用处：hold-last-good 是每个文件重置的，一旦某个 episode
+    跨分片，占位状态会在边界断掉，需要显式告警。
     """
     out: dict[FramesKey, PointCloudDecision] = {}
+    episodes: set[int] = set()
     try:
         pf = pq.ParquetFile(path)
         for batch in pf.iter_batches(batch_size=8192, columns=["episode_index", "frame_index"]):
             data = batch.to_pydict()
             for ep, fi in zip(data["episode_index"], data["frame_index"]):
                 key = (int(ep), int(fi))
+                episodes.add(int(ep))
                 decision = decisions.get(key)
                 if decision is not None:
                     out[key] = decision
     except Exception:  # noqa: BLE001 - 损坏分片交给 worker 记录，不在这里中断
-        return {}
-    return out
+        return {}, set()
+    return out, episodes
 
 
 def _clean_file_worker(

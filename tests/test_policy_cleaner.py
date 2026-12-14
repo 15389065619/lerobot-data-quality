@@ -292,6 +292,11 @@ def test_review_queue_roundtrip(tmp_path):
     queue = policy_mod.write_review_queue(tmp_path / "review.csv", result, decisions, dataset)
     assert queue.is_file()
 
+    # 审计字段必须在表头里：谁在什么时候放行了这批数据要能追
+    with queue.open("r", encoding="utf-8-sig", newline="") as fh:
+        headers = next(csv.reader(fh))
+    assert {"reviewer", "reviewed_at"} <= set(headers)
+
     # 空表回读 → 无覆盖
     assert policy_mod.read_overrides(queue) == {}
 
