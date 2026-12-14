@@ -15,10 +15,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import pyarrow.parquet as pq
-
 from ..config import cfg_get
 from ..manifest import config_digest
+from ..shard import ShardProcessor, run_shards
 from .context import PointCloudContext
 from .types import FramesKey, FrameResult
 from .utils import jsonable, to_matrix
@@ -26,6 +25,28 @@ from .utils import jsonable, to_matrix
 LOG = logging.getLogger(__name__)
 
 INDEX_COLUMNS = ("episode_index", "frame_index")
+
+
+class PointCloudFrames(ShardProcessor):
+    """点云逐帧规则算子：一个分片（batch / row group）进，逐帧结论出。
+
+    分片怎么切由 pipeline.shard 的 backend 决定，这里只描述「一批行怎么算」，
+    串行与并发因此共享同一份判据，不会各写一遍。
+    """
+
+    def __init__(self, ctx: PointCloudContext) -> None:
+        self._ctx = ctx
+
+    def columns(self, path: Path | str, names: list[str]) -> list[str] | None:
+        return _scan_columns(names, self._ctx, path)
+
+    def process(self, table) -> list[FrameResult]:
+        ctx = self._ctx
+        data = table.to_pydict()
+        return [
+            _evaluate_frame(to_matrix(cell), (int(ep), int(fi)), ctx)
+            for ep, fi, cell in zip(data["episode_index"], data["frame_index"], data[ctx.feature_key])
+        ]
 
 
 def _scan_columns(names: list[str], ctx: PointCloudContext, path: str | Path) -> list[str] | None:
@@ -49,50 +70,14 @@ def scan(
     files: list[Path], ctx: PointCloudContext, *, max_frames: int | None = None,
     cache: "ScanCache | None" = None,
 ) -> tuple[dict[FramesKey, FrameResult], dict[str, str], list[dict[str, Any]]]:
-    """串行流式扫描。
+    """串行流式扫描（分片算子 + 主进程 backend）。
 
     毒数据防冲击：单个 parquet 损坏（截断/schema 异常/缺列读失败）记录进
     corrupted 并跳过，不再中断整个点云阶段；断点续传：cache 命中且文件
     指纹未变时直接复用上次的逐帧结论。
     """
-    results: dict[FramesKey, FrameResult] = {}
-    skipped = scan_skipped(ctx)
-    corrupted: list[dict[str, Any]] = []
-
-    batch_size = max(1, int(cfg_get(ctx.config, "pointcloud.batch_size", 256)))
-    for path in files:
-        cached = cache.get(path) if cache else None
-        if cached is not None:
-            for res in cached:
-                results[(res.episode_index, res.frame_index)] = res
-            continue
-        file_frames: list[FrameResult] = []
-        try:
-            pf = pq.ParquetFile(path)
-            names = pf.schema_arrow.names
-            cols = _scan_columns(names, ctx, path)
-            if cols is None:
-                continue
-            for batch in pf.iter_batches(batch_size=batch_size, columns=cols):
-                data = batch.to_pydict()
-                eps = data["episode_index"]
-                fis = data["frame_index"]
-                cells = data[ctx.feature_key]
-                for ep, fi, cell in zip(eps, fis, cells):
-                    key = (int(ep), int(fi))
-                    res = _evaluate_frame(to_matrix(cell), key, ctx)
-                    results[key] = res
-                    file_frames.append(res)
-                    if max_frames and len(results) >= max_frames:
-                        LOG.info("--pointcloud_max_frames 生效：只校验前 %d 帧", max_frames)
-                        return results, skipped, corrupted
-        except Exception as exc:  # noqa: BLE001
-            LOG.error("点云数据文件损坏，已跳过: %s -> %s", path.name, exc)
-            corrupted.append({"file": str(path), "error": str(exc)})
-            continue
-        if cache:
-            cache.put(path, file_frames)
-    return results, skipped, corrupted
+    results, corrupted = _scan(files, ctx, workers=1, max_frames=max_frames, cache=cache)
+    return results, scan_skipped(ctx), corrupted
 
 
 def scan_skipped(ctx: PointCloudContext) -> dict[str, str]:
@@ -105,6 +90,62 @@ def scan_skipped(ctx: PointCloudContext) -> dict[str, str]:
     if ctx.outlier_radius <= 1e-6:
         skipped["pc_outliers"] = "场景尺度≈0，无法推导离群半径"
     return skipped
+
+
+def _scan(
+    files: list[Path], ctx: PointCloudContext, *, workers: int, max_frames: int | None,
+    cache: "ScanCache | None",
+) -> tuple[dict[FramesKey, FrameResult], list[dict[str, Any]]]:
+    """串行/并发共用的归并逻辑：按 (episode, frame) 收集结论、记录损坏、按文件落缓存。
+
+    缓存只在「整个文件跑完且没有损坏」时写入：中途被 --pointcloud_max_frames
+    截断的文件不落盘，否则下次会拿半份结论当全量。
+    """
+    results: dict[FramesKey, FrameResult] = {}
+    corrupted: list[dict[str, Any]] = []
+    per_file: dict[str, list[FrameResult]] = {}
+    broken: set[str] = set()
+
+    pending: list[Path] = []
+    for path in files:
+        cached = cache.get(path) if cache else None
+        if cached is not None:
+            for res in cached:
+                results[(res.episode_index, res.frame_index)] = res
+            continue
+        pending.append(path)
+
+    outcomes = run_shards(
+        pending, PointCloudFrames(ctx), workers=workers,
+        batch_size=max(1, int(cfg_get(ctx.config, "pointcloud.batch_size", 256))),
+        desc="点云帧质检", unit="RG" if workers > 1 else "batch",
+    )
+    for out in outcomes:
+        if out.error:
+            LOG.error("点云数据文件损坏，已跳过: %s -> %s",
+                      Path(out.error.get("file", out.file)).name, out.error.get("error"))
+            corrupted.append(out.error)
+            broken.add(out.file)
+            continue
+        if out.closed:
+            if cache and out.file not in broken:
+                cache.put(Path(out.file), per_file.get(out.file, []))
+            continue
+        for res in out.rows:
+            results[(res.episode_index, res.frame_index)] = res
+            per_file.setdefault(out.file, []).append(res)
+        # 串行沿用旧语义：按文件序提前截断；并发扫全量后统一截取
+        if workers == 1 and max_frames and len(results) >= max_frames:
+            LOG.info("--pointcloud_max_frames 生效：只校验前 %d 帧", max_frames)
+            break
+
+    results = {k: results[k] for k in sorted(results)}
+    if workers > 1 and max_frames and len(results) > max_frames:
+        LOG.info("--pointcloud_max_frames 生效：并发模式扫描全量后按 (episode, frame) 截取前 %d 帧",
+                 max_frames)
+        keys = sorted(results)[:max_frames]
+        results = {k: results[k] for k in keys}
+    return results, corrupted
 
 
 class ScanCache:
@@ -181,46 +222,6 @@ class ScanCache:
             LOG.warning("点云扫描缓存写入失败（不影响本次结果）: %s", exc)
 
 
-# 多进程扫描
-_PC_CTX: PointCloudContext | None = None
-
-
-def _init_pc_worker(ctx: PointCloudContext) -> None:
-    """子进程 initializer：注入点云规则上下文（阈值 / 包围盒 / 颜色量程）。"""
-    global _PC_CTX
-    _PC_CTX = ctx
-
-
-def _scan_row_group_worker(job: tuple[str, int]) -> dict[str, Any]:
-    """worker：读 parquet 的一个 row group，逐帧跑 8 条规则。
-
-    返回 {"file", "results", "corrupted"}：读取失败不再上抛拖垮进程池，
-    而是作为 corrupted 条目交回主进程记录（毒数据防冲击）。
-    纯函数契约：只读输入文件、只经返回值交回结论，不写盘、不写共享状态；
-    跨帧规则（pc_temporal_jump）由主进程在结果归并后统一执行。
-    """
-    path, rg_index = job
-    ctx = _PC_CTX
-    if ctx is None:
-        raise RuntimeError("点云 worker 上下文未初始化（initializer 未执行）")
-    try:
-        pf = pq.ParquetFile(path)
-        names = pf.schema_arrow.names
-        cols = _scan_columns(names, ctx, path)
-        if cols is None:
-            return {"file": path, "results": [], "corrupted": None}
-        table = pf.read_row_group(rg_index, columns=cols)
-    except Exception as exc:  # noqa: BLE001
-        return {"file": path, "results": [],
-                "corrupted": {"file": path, "row_group": rg_index, "error": str(exc)}}
-    data = table.to_pydict()
-    out = [
-        _evaluate_frame(to_matrix(cell), (int(ep), int(fi)), ctx)
-        for ep, fi, cell in zip(data["episode_index"], data["frame_index"], data[ctx.feature_key])
-    ]
-    return {"file": path, "results": out, "corrupted": None}
-
-
 def scan_parallel(
     files: list[Path], ctx: PointCloudContext, *, max_frames: int | None, workers: int,
     cache: "ScanCache | None" = None,
@@ -231,53 +232,5 @@ def scan_parallel(
     提前截断，并发是扫描全量后按 (episode_index, frame_index) 排序截取，
     两者各自确定，但截断窗口可能不同（max_frames 只是调试开关，不影响全量结果）。
     """
-    from ..parallel import run_pool
-
-    skipped = scan_skipped(ctx)
-    corrupted: list[dict[str, Any]] = []
-    results: dict[FramesKey, FrameResult] = {}
-    per_file: dict[str, list[FrameResult]] = {}
-
-    jobs: list[tuple[str, int]] = []
-    for path in files:
-        cached = cache.get(path) if cache else None
-        if cached is not None:
-            for res in cached:
-                results[(res.episode_index, res.frame_index)] = res
-            continue
-        try:
-            pf = pq.ParquetFile(path)
-        except Exception as exc:  # noqa: BLE001
-            LOG.error("点云数据文件损坏，已跳过: %s -> %s", path.name, exc)
-            corrupted.append({"file": str(path), "error": str(exc)})
-            continue
-        if ctx.feature_key not in pf.schema_arrow.names:
-            continue
-        per_file[str(path)] = []
-        for rg in range(pf.metadata.num_row_groups):
-            jobs.append((str(path), rg))
-
-    for chunk in run_pool(
-        jobs, _scan_row_group_worker, ctx, workers,
-        desc="点云帧质检", unit="RG", initializer=_init_pc_worker,
-    ):
-        if chunk["corrupted"]:
-            corrupted.append(chunk["corrupted"])
-        for res in chunk["results"]:
-            results[(res.episode_index, res.frame_index)] = res
-            per_file.setdefault(chunk["file"], []).append(res)
-
-    results = {k: results[k] for k in sorted(results)}
-
-    if cache:
-        broken = {c["file"] for c in corrupted}
-        for file_key, frames in per_file.items():
-            if frames and file_key not in broken:
-                cache.put(Path(file_key), frames)
-
-    if max_frames and len(results) > max_frames:
-        LOG.info("--pointcloud_max_frames 生效：并发模式扫描全量后按 (episode, frame) 截取前 %d 帧",
-                 max_frames)
-        keys = sorted(results)[:max_frames]
-        results = {k: results[k] for k in keys}
-    return results, skipped, corrupted
+    results, corrupted = _scan(files, ctx, workers=workers, max_frames=max_frames, cache=cache)
+    return results, scan_skipped(ctx), corrupted
