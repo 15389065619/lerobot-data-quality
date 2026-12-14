@@ -1,0 +1,5732 @@
+{
+  "source_dir": "data\\external\\cmu_mocap_sample",
+  "scale": 1.0,
+  "up_axis": "y",
+  "ground_z": null,
+  "n_files_scanned": 113,
+  "n_episodes": 113,
+  "n_errors": 0,
+  "summary_findings_by_rule": {
+    "joint_rotation_limit": 41
+  },
+  "summary_intervals_by_rule": {
+    "joint_rotation_limit": 81
+  },
+  "episodes": [
+    {
+      "file": "data\\external\\cmu_mocap_sample\\01_02.bvh",
+      "fps": 25.0,
+      "n_frames": 4347,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "01_02.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\02_09.bvh",
+      "fps": 25.0,
+      "n_frames": 1034,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "02_09.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\03_03.bvh",
+      "fps": 25.0,
+      "n_frames": 4564,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "03_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\05_06.bvh",
+      "fps": 25.0,
+      "n_frames": 886,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "05_06.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 171.8,
+            "runs": [
+              [
+                248,
+                249
+              ]
+            ],
+            "n_frames": 1
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                220,
+                313
+              ],
+              [
+                317,
+                318
+              ],
+              [
+                327,
+                331
+              ],
+              [
+                347,
+                431
+              ],
+              [
+                433,
+                436
+              ],
+              [
+                448,
+                456
+              ],
+              [
+                474,
+                478
+              ],
+              [
+                481,
+                482
+              ],
+              [
+                484,
+                586
+              ],
+              [
+                588,
+                591
+              ],
+              [
+                607,
+                613
+              ],
+              [
+                617,
+                621
+              ],
+              [
+                623,
+                638
+              ],
+              [
+                639,
+                654
+              ]
+            ],
+            "n_frames": 343
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                277,
+                597
+              ],
+              [
+                646,
+                886
+              ]
+            ],
+            "n_frames": 560
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 3,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 3,
+          "total_frames": 652,
+          "coverage": 0.7359,
+          "intervals": [
+            [
+              220,
+              597
+            ],
+            [
+              607,
+              613
+            ],
+            [
+              617,
+              886
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\06_15.bvh",
+      "fps": 25.0,
+      "n_frames": 546,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "06_15.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\07_10.bvh",
+      "fps": 25.0,
+      "n_frames": 302,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "07_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\08_07.bvh",
+      "fps": 25.0,
+      "n_frames": 303,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "08_07.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\09_02.bvh",
+      "fps": 25.0,
+      "n_frames": 131,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "09_02.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\102_19.bvh",
+      "fps": 25.0,
+      "n_frames": 227,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "102_19.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\103_04.bvh",
+      "fps": 25.0,
+      "n_frames": 507,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "103_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\104_01.bvh",
+      "fps": 25.0,
+      "n_frames": 386,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "104_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.8,
+            "runs": [
+              [
+                174,
+                175
+              ],
+              [
+                187,
+                197
+              ],
+              [
+                234,
+                244
+              ]
+            ],
+            "n_frames": 21
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                116,
+                121
+              ],
+              [
+                128,
+                198
+              ],
+              [
+                221,
+                249
+              ],
+              [
+                255,
+                256
+              ],
+              [
+                264,
+                386
+              ]
+            ],
+            "n_frames": 226
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.5,
+            "runs": [
+              [
+                198,
+                201
+              ],
+              [
+                222,
+                223
+              ],
+              [
+                235,
+                246
+              ],
+              [
+                249,
+                255
+              ]
+            ],
+            "n_frames": 21
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                164,
+                169
+              ],
+              [
+                178,
+                202
+              ],
+              [
+                209,
+                255
+              ]
+            ],
+            "n_frames": 75
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 4,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 4,
+          "total_frames": 248,
+          "coverage": 0.6425,
+          "intervals": [
+            [
+              116,
+              121
+            ],
+            [
+              128,
+              202
+            ],
+            [
+              209,
+              256
+            ],
+            [
+              264,
+              386
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\105_03.bvh",
+      "fps": 25.0,
+      "n_frames": 1866,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "105_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\106_08.bvh",
+      "fps": 25.0,
+      "n_frames": 332,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "106_08.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 178.3,
+            "runs": [
+              [
+                105,
+                107
+              ],
+              [
+                113,
+                118
+              ]
+            ],
+            "n_frames": 7
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 7,
+          "coverage": 0.0211,
+          "intervals": [
+            [
+              105,
+              107
+            ],
+            [
+              113,
+              118
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\107_14.bvh",
+      "fps": 25.0,
+      "n_frames": 443,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "107_14.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\108_25.bvh",
+      "fps": 25.0,
+      "n_frames": 612,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "108_25.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\10_03.bvh",
+      "fps": 25.0,
+      "n_frames": 363,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "10_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\111_04.bvh",
+      "fps": 25.0,
+      "n_frames": 728,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "111_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\113_12.bvh",
+      "fps": 25.0,
+      "n_frames": 398,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "113_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\114_16.bvh",
+      "fps": 25.0,
+      "n_frames": 1730,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "114_16.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                517,
+                566
+              ],
+              [
+                598,
+                650
+              ]
+            ],
+            "n_frames": 101
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 101,
+          "coverage": 0.0584,
+          "intervals": [
+            [
+              517,
+              566
+            ],
+            [
+              598,
+              650
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\115_07.bvh",
+      "fps": 25.0,
+      "n_frames": 417,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "115_07.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\117_01.bvh",
+      "fps": 25.0,
+      "n_frames": 999,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "117_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\118_05.bvh",
+      "fps": 25.0,
+      "n_frames": 709,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "118_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\11_01.bvh",
+      "fps": 25.0,
+      "n_frames": 598,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "11_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\120_01.bvh",
+      "fps": 25.0,
+      "n_frames": 1222,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "120_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\121_20.bvh",
+      "fps": 25.0,
+      "n_frames": 1780,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "121_20.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 176.9,
+            "runs": [
+              [
+                838,
+                839
+              ],
+              [
+                841,
+                842
+              ],
+              [
+                1117,
+                1118
+              ],
+              [
+                1515,
+                1516
+              ]
+            ],
+            "n_frames": 4
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                791,
+                794
+              ],
+              [
+                817,
+                846
+              ],
+              [
+                884,
+                895
+              ],
+              [
+                1103,
+                1109
+              ],
+              [
+                1113,
+                1125
+              ],
+              [
+                1137,
+                1145
+              ],
+              [
+                1195,
+                1197
+              ],
+              [
+                1200,
+                1201
+              ],
+              [
+                1203,
+                1205
+              ],
+              [
+                1237,
+                1243
+              ],
+              [
+                1251,
+                1258
+              ],
+              [
+                1315,
+                1337
+              ],
+              [
+                1364,
+                1370
+              ],
+              [
+                1375,
+                1388
+              ],
+              [
+                1472,
+                1473
+              ],
+              [
+                1496,
+                1509
+              ],
+              [
+                1511,
+                1514
+              ],
+              [
+                1515,
+                1520
+              ],
+              [
+                1534,
+                1542
+              ],
+              [
+                1561,
+                1571
+              ]
+            ],
+            "n_frames": 168
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.9,
+            "runs": [
+              [
+                908,
+                918
+              ],
+              [
+                940,
+                942
+              ],
+              [
+                948,
+                960
+              ],
+              [
+                961,
+                966
+              ],
+              [
+                1063,
+                1067
+              ],
+              [
+                1074,
+                1078
+              ],
+              [
+                1091,
+                1092
+              ],
+              [
+                1093,
+                1094
+              ],
+              [
+                1456,
+                1459
+              ],
+              [
+                1583,
+                1584
+              ]
+            ],
+            "n_frames": 43
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                739,
+                750
+              ],
+              [
+                774,
+                784
+              ],
+              [
+                838,
+                871
+              ],
+              [
+                900,
+                977
+              ],
+              [
+                1046,
+                1052
+              ],
+              [
+                1058,
+                1097
+              ],
+              [
+                1147,
+                1157
+              ],
+              [
+                1260,
+                1273
+              ],
+              [
+                1313,
+                1326
+              ],
+              [
+                1327,
+                1340
+              ],
+              [
+                1388,
+                1410
+              ],
+              [
+                1446,
+                1474
+              ],
+              [
+                1516,
+                1517
+              ],
+              [
+                1580,
+                1582
+              ],
+              [
+                1583,
+                1593
+              ],
+              [
+                1612,
+                1631
+              ],
+              [
+                1693,
+                1780
+              ]
+            ],
+            "n_frames": 394
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 4,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 25,
+          "total_frames": 541,
+          "coverage": 0.3039,
+          "intervals": [
+            [
+              739,
+              750
+            ],
+            [
+              774,
+              784
+            ],
+            [
+              791,
+              794
+            ],
+            [
+              817,
+              871
+            ],
+            [
+              884,
+              895
+            ],
+            [
+              900,
+              977
+            ],
+            [
+              1046,
+              1052
+            ],
+            [
+              1058,
+              1097
+            ],
+            [
+              1103,
+              1109
+            ],
+            [
+              1113,
+              1125
+            ],
+            [
+              1137,
+              1157
+            ],
+            [
+              1195,
+              1197
+            ],
+            [
+              1200,
+              1205
+            ],
+            [
+              1237,
+              1243
+            ],
+            [
+              1251,
+              1273
+            ],
+            [
+              1313,
+              1340
+            ],
+            [
+              1364,
+              1370
+            ],
+            [
+              1375,
+              1410
+            ],
+            [
+              1446,
+              1474
+            ],
+            [
+              1496,
+              1520
+            ],
+            [
+              1534,
+              1542
+            ],
+            [
+              1561,
+              1571
+            ],
+            [
+              1580,
+              1593
+            ],
+            [
+              1612,
+              1631
+            ],
+            [
+              1693,
+              1780
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\122_43.bvh",
+      "fps": 25.0,
+      "n_frames": 598,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "122_43.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.3,
+            "runs": [
+              [
+                409,
+                411
+              ],
+              [
+                427,
+                429
+              ]
+            ],
+            "n_frames": 4
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 4,
+          "coverage": 0.0067,
+          "intervals": [
+            [
+              409,
+              411
+            ],
+            [
+              427,
+              429
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\123_06.bvh",
+      "fps": 25.0,
+      "n_frames": 836,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "123_06.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\124_02.bvh",
+      "fps": 25.0,
+      "n_frames": 1320,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "124_02.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\125_07.bvh",
+      "fps": 25.0,
+      "n_frames": 363,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "125_07.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\126_05.bvh",
+      "fps": 25.0,
+      "n_frames": 1560,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "126_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\127_19.bvh",
+      "fps": 25.0,
+      "n_frames": 441,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "127_19.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\128_04.bvh",
+      "fps": 25.0,
+      "n_frames": 137,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "128_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\12_01.bvh",
+      "fps": 25.0,
+      "n_frames": 524,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "12_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\131_12.bvh",
+      "fps": 25.0,
+      "n_frames": 768,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "131_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\132_28.bvh",
+      "fps": 25.0,
+      "n_frames": 719,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "132_28.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\133_13.bvh",
+      "fps": 25.0,
+      "n_frames": 1143,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "133_13.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\134_13.bvh",
+      "fps": 25.0,
+      "n_frames": 442,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "134_13.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\135_10.bvh",
+      "fps": 25.0,
+      "n_frames": 2002,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "135_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\136_19.bvh",
+      "fps": 25.0,
+      "n_frames": 176,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "136_19.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\137_12.bvh",
+      "fps": 25.0,
+      "n_frames": 1970,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "137_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\138_01.bvh",
+      "fps": 25.0,
+      "n_frames": 807,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "138_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 178.1,
+            "runs": [
+              [
+                438,
+                439
+              ],
+              [
+                446,
+                447
+              ],
+              [
+                590,
+                594
+              ],
+              [
+                609,
+                611
+              ],
+              [
+                700,
+                701
+              ],
+              [
+                739,
+                740
+              ],
+              [
+                770,
+                772
+              ],
+              [
+                773,
+                774
+              ],
+              [
+                778,
+                779
+              ]
+            ],
+            "n_frames": 14
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                228,
+                251
+              ],
+              [
+                260,
+                358
+              ],
+              [
+                359,
+                401
+              ],
+              [
+                406,
+                489
+              ],
+              [
+                492,
+                506
+              ],
+              [
+                507,
+                517
+              ],
+              [
+                524,
+                553
+              ],
+              [
+                559,
+                622
+              ],
+              [
+                623,
+                665
+              ],
+              [
+                667,
+                691
+              ],
+              [
+                698,
+                721
+              ],
+              [
+                724,
+                725
+              ],
+              [
+                728,
+                777
+              ],
+              [
+                780,
+                807
+              ]
+            ],
+            "n_frames": 528
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 178.3,
+            "runs": [
+              [
+                213,
+                214
+              ],
+              [
+                222,
+                223
+              ],
+              [
+                303,
+                305
+              ],
+              [
+                518,
+                519
+              ]
+            ],
+            "n_frames": 5
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                152,
+                181
+              ],
+              [
+                186,
+                187
+              ],
+              [
+                188,
+                249
+              ],
+              [
+                252,
+                254
+              ],
+              [
+                255,
+                257
+              ],
+              [
+                260,
+                323
+              ],
+              [
+                324,
+                326
+              ],
+              [
+                328,
+                332
+              ],
+              [
+                447,
+                448
+              ],
+              [
+                451,
+                484
+              ],
+              [
+                491,
+                505
+              ],
+              [
+                508,
+                596
+              ],
+              [
+                630,
+                632
+              ],
+              [
+                740,
+                763
+              ],
+              [
+                780,
+                807
+              ]
+            ],
+            "n_frames": 352
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 4,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 7,
+          "total_frames": 629,
+          "coverage": 0.7794,
+          "intervals": [
+            [
+              152,
+              181
+            ],
+            [
+              186,
+              257
+            ],
+            [
+              260,
+              401
+            ],
+            [
+              406,
+              691
+            ],
+            [
+              698,
+              721
+            ],
+            [
+              724,
+              725
+            ],
+            [
+              728,
+              807
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\139_18.bvh",
+      "fps": 25.0,
+      "n_frames": 855,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "139_18.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\13_35.bvh",
+      "fps": 25.0,
+      "n_frames": 1202,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "13_35.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\140_03.bvh",
+      "fps": 25.0,
+      "n_frames": 1024,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "140_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\141_09.bvh",
+      "fps": 25.0,
+      "n_frames": 235,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "141_09.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 174.8,
+            "runs": [
+              [
+                69,
+                70
+              ],
+              [
+                77,
+                78
+              ]
+            ],
+            "n_frames": 2
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 2,
+          "coverage": 0.0085,
+          "intervals": [
+            [
+              69,
+              70
+            ],
+            [
+              77,
+              78
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\142_22.bvh",
+      "fps": 25.0,
+      "n_frames": 5222,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "142_22.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\143_23.bvh",
+      "fps": 25.0,
+      "n_frames": 815,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "143_23.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\144_09.bvh",
+      "fps": 25.0,
+      "n_frames": 3383,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "144_09.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 176.6,
+            "runs": [
+              [
+                1962,
+                1965
+              ]
+            ],
+            "n_frames": 3
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.5,
+            "runs": [
+              [
+                636,
+                637
+              ],
+              [
+                1960,
+                1964
+              ]
+            ],
+            "n_frames": 5
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 2,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 6,
+          "coverage": 0.0018,
+          "intervals": [
+            [
+              636,
+              637
+            ],
+            [
+              1960,
+              1965
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\14_12.bvh",
+      "fps": 25.0,
+      "n_frames": 2754,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "14_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\15_06.bvh",
+      "fps": 25.0,
+      "n_frames": 3605,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "15_06.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\16_47.bvh",
+      "fps": 25.0,
+      "n_frames": 417,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "16_47.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\17_08.bvh",
+      "fps": 25.0,
+      "n_frames": 6180,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "17_08.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\18_13.bvh",
+      "fps": 25.0,
+      "n_frames": 467,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "18_13.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\19_05.bvh",
+      "fps": 25.0,
+      "n_frames": 439,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "19_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\20_08.bvh",
+      "fps": 25.0,
+      "n_frames": 215,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "20_08.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\21_11.bvh",
+      "fps": 25.0,
+      "n_frames": 233,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "21_11.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\22_12.bvh",
+      "fps": 25.0,
+      "n_frames": 305,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "22_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\23_24.bvh",
+      "fps": 25.0,
+      "n_frames": 215,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "23_24.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\24_01.bvh",
+      "fps": 25.0,
+      "n_frames": 2073,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "24_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "head",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                4,
+                5
+              ],
+              [
+                7,
+                2073
+              ]
+            ],
+            "n_frames": 2067
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 1,
+          "total_frames": 2069,
+          "coverage": 0.9981,
+          "intervals": [
+            [
+              4,
+              2073
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\25_01.bvh",
+      "fps": 25.0,
+      "n_frames": 1619,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "25_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\26_05.bvh",
+      "fps": 25.0,
+      "n_frames": 3636,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "26_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\27_11.bvh",
+      "fps": 25.0,
+      "n_frames": 1938,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "27_11.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\28_16.bvh",
+      "fps": 25.0,
+      "n_frames": 5602,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "28_16.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\29_23.bvh",
+      "fps": 25.0,
+      "n_frames": 4586,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "29_23.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\30_19.bvh",
+      "fps": 25.0,
+      "n_frames": 4095,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "30_19.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\31_11.bvh",
+      "fps": 25.0,
+      "n_frames": 3876,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "31_11.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\32_10.bvh",
+      "fps": 25.0,
+      "n_frames": 7943,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "32_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lshoulder",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.9,
+            "runs": [
+              [
+                515,
+                519
+              ],
+              [
+                537,
+                653
+              ],
+              [
+                704,
+                713
+              ]
+            ],
+            "n_frames": 129
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 3,
+          "total_frames": 129,
+          "coverage": 0.0162,
+          "intervals": [
+            [
+              515,
+              519
+            ],
+            [
+              537,
+              653
+            ],
+            [
+              704,
+              713
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\33_02.bvh",
+      "fps": 25.0,
+      "n_frames": 1286,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "33_02.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\34_02.bvh",
+      "fps": 25.0,
+      "n_frames": 1286,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "34_02.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\35_27.bvh",
+      "fps": 25.0,
+      "n_frames": 9808,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "35_27.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\36_18.bvh",
+      "fps": 25.0,
+      "n_frames": 4305,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "36_18.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\37_01.bvh",
+      "fps": 25.0,
+      "n_frames": 512,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "37_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\38_03.bvh",
+      "fps": 25.0,
+      "n_frames": 762,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "38_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\39_14.bvh",
+      "fps": 25.0,
+      "n_frames": 400,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "39_14.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\40_07.bvh",
+      "fps": 25.0,
+      "n_frames": 6883,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "40_07.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\41_05.bvh",
+      "fps": 25.0,
+      "n_frames": 7226,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "41_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\42_01.bvh",
+      "fps": 25.0,
+      "n_frames": 1135,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "42_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\43_01.bvh",
+      "fps": 25.0,
+      "n_frames": 422,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "43_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\45_01.bvh",
+      "fps": 25.0,
+      "n_frames": 457,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "45_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\46_01.bvh",
+      "fps": 25.0,
+      "n_frames": 617,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "46_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\47_01.bvh",
+      "fps": 25.0,
+      "n_frames": 1320,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "47_01.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\49_12.bvh",
+      "fps": 25.0,
+      "n_frames": 1132,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "49_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\54_26.bvh",
+      "fps": 25.0,
+      "n_frames": 1962,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "54_26.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\55_14.bvh",
+      "fps": 25.0,
+      "n_frames": 5203,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "55_14.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\56_07.bvh",
+      "fps": 25.0,
+      "n_frames": 9421,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "56_07.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\60_10.bvh",
+      "fps": 25.0,
+      "n_frames": 1198,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "60_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\61_06.bvh",
+      "fps": 25.0,
+      "n_frames": 1773,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "61_06.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\62_25.bvh",
+      "fps": 25.0,
+      "n_frames": 1325,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "62_25.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\63_10.bvh",
+      "fps": 25.0,
+      "n_frames": 563,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "63_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\64_06.bvh",
+      "fps": 25.0,
+      "n_frames": 530,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "64_06.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\69_15.bvh",
+      "fps": 25.0,
+      "n_frames": 4505,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "69_15.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\70_05.bvh",
+      "fps": 25.0,
+      "n_frames": 905,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "70_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\73_08.bvh",
+      "fps": 25.0,
+      "n_frames": 855,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "73_08.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\74_08.bvh",
+      "fps": 25.0,
+      "n_frames": 169,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "74_08.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\75_04.bvh",
+      "fps": 25.0,
+      "n_frames": 291,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "75_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 177.8,
+            "runs": [
+              [
+                104,
+                105
+              ]
+            ],
+            "n_frames": 1
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.4,
+            "runs": [
+              [
+                128,
+                129
+              ],
+              [
+                132,
+                133
+              ]
+            ],
+            "n_frames": 2
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 2,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 3,
+          "total_frames": 3,
+          "coverage": 0.0103,
+          "intervals": [
+            [
+              104,
+              105
+            ],
+            [
+              128,
+              129
+            ],
+            [
+              132,
+              133
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\76_10.bvh",
+      "fps": 25.0,
+      "n_frames": 1366,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "76_10.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\77_16.bvh",
+      "fps": 25.0,
+      "n_frames": 654,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "77_16.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\78_21.bvh",
+      "fps": 25.0,
+      "n_frames": 227,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "78_21.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\79_82.bvh",
+      "fps": 25.0,
+      "n_frames": 768,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "79_82.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\80_59.bvh",
+      "fps": 25.0,
+      "n_frames": 1539,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "80_59.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                1044,
+                1057
+              ],
+              [
+                1060,
+                1064
+              ],
+              [
+                1084,
+                1092
+              ]
+            ],
+            "n_frames": 25
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 3,
+          "total_frames": 25,
+          "coverage": 0.0162,
+          "intervals": [
+            [
+              1044,
+              1057
+            ],
+            [
+              1060,
+              1064
+            ],
+            [
+              1084,
+              1092
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\81_13.bvh",
+      "fps": 25.0,
+      "n_frames": 645,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "81_13.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\82_05.bvh",
+      "fps": 25.0,
+      "n_frames": 2248,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "82_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lshoulder",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.2,
+            "runs": [
+              [
+                2221,
+                2248
+              ]
+            ],
+            "n_frames": 27
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 1,
+          "total_frames": 27,
+          "coverage": 0.012,
+          "intervals": [
+            [
+              2221,
+              2248
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\83_43.bvh",
+      "fps": 25.0,
+      "n_frames": 598,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "83_43.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.3,
+            "runs": [
+              [
+                409,
+                411
+              ],
+              [
+                427,
+                429
+              ]
+            ],
+            "n_frames": 4
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 4,
+          "coverage": 0.0067,
+          "intervals": [
+            [
+              409,
+              411
+            ],
+            [
+              427,
+              429
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\84_03.bvh",
+      "fps": 25.0,
+      "n_frames": 397,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "84_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 176.4,
+            "runs": [
+              [
+                202,
+                203
+              ],
+              [
+                212,
+                213
+              ]
+            ],
+            "n_frames": 2
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 2,
+          "coverage": 0.005,
+          "intervals": [
+            [
+              202,
+              203
+            ],
+            [
+              212,
+              213
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\85_12.bvh",
+      "fps": 25.0,
+      "n_frames": 4500,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "85_12.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 176.7,
+            "runs": [
+              [
+                2170,
+                2179
+              ],
+              [
+                2458,
+                2459
+              ]
+            ],
+            "n_frames": 10
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 2,
+          "total_frames": 10,
+          "coverage": 0.0022,
+          "intervals": [
+            [
+              2170,
+              2179
+            ],
+            [
+              2458,
+              2459
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\86_14.bvh",
+      "fps": 25.0,
+      "n_frames": 6056,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "86_14.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\87_05.bvh",
+      "fps": 25.0,
+      "n_frames": 512,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "87_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                80,
+                138
+              ],
+              [
+                139,
+                142
+              ],
+              [
+                143,
+                156
+              ],
+              [
+                161,
+                166
+              ],
+              [
+                168,
+                232
+              ],
+              [
+                235,
+                246
+              ],
+              [
+                248,
+                326
+              ],
+              [
+                330,
+                342
+              ],
+              [
+                344,
+                410
+              ],
+              [
+                416,
+                448
+              ],
+              [
+                450,
+                452
+              ],
+              [
+                456,
+                473
+              ],
+              [
+                475,
+                512
+              ]
+            ],
+            "n_frames": 398
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 6,
+          "total_frames": 410,
+          "coverage": 0.8008,
+          "intervals": [
+            [
+              80,
+              156
+            ],
+            [
+              161,
+              232
+            ],
+            [
+              235,
+              326
+            ],
+            [
+              330,
+              410
+            ],
+            [
+              416,
+              452
+            ],
+            [
+              456,
+              512
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\88_05.bvh",
+      "fps": 25.0,
+      "n_frames": 150,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "88_05.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rknee",
+            "max_deg": 170.0,
+            "max_observed_deg": 173.4,
+            "runs": [
+              [
+                51,
+                52
+              ]
+            ],
+            "n_frames": 1
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                35,
+                54
+              ],
+              [
+                56,
+                85
+              ],
+              [
+                91,
+                140
+              ],
+              [
+                142,
+                150
+              ]
+            ],
+            "n_frames": 105
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 178.3,
+            "runs": [
+              [
+                75,
+                86
+              ],
+              [
+                88,
+                89
+              ]
+            ],
+            "n_frames": 12
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 3,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 1,
+          "total_frames": 115,
+          "coverage": 0.7667,
+          "intervals": [
+            [
+              35,
+              150
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\89_03.bvh",
+      "fps": 25.0,
+      "n_frames": 273,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "89_03.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 173.9,
+            "runs": [
+              [
+                154,
+                155
+              ]
+            ],
+            "n_frames": 1
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.9,
+            "runs": [
+              [
+                128,
+                134
+              ],
+              [
+                151,
+                185
+              ],
+              [
+                192,
+                257
+              ],
+              [
+                266,
+                273
+              ]
+            ],
+            "n_frames": 112
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 2,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 4,
+          "total_frames": 112,
+          "coverage": 0.4103,
+          "intervals": [
+            [
+              128,
+              134
+            ],
+            [
+              151,
+              185
+            ],
+            [
+              192,
+              257
+            ],
+            [
+              266,
+              273
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\90_04.bvh",
+      "fps": 25.0,
+      "n_frames": 699,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "90_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rshoulder",
+            "max_deg": 170.0,
+            "max_observed_deg": 176.9,
+            "runs": [
+              [
+                486,
+                488
+              ]
+            ],
+            "n_frames": 2
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rhand",
+            "max_deg": 170.0,
+            "max_observed_deg": 179.0,
+            "runs": [
+              [
+                491,
+                494
+              ]
+            ],
+            "n_frames": 3
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 174.5,
+            "runs": [
+              [
+                454,
+                455
+              ]
+            ],
+            "n_frames": 1
+          },
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "lfoot",
+            "max_deg": 170.0,
+            "max_observed_deg": 180.0,
+            "runs": [
+              [
+                440,
+                441
+              ],
+              [
+                443,
+                445
+              ],
+              [
+                458,
+                460
+              ],
+              [
+                461,
+                505
+              ],
+              [
+                507,
+                538
+              ],
+              [
+                539,
+                699
+              ]
+            ],
+            "n_frames": 240
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 4,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 3,
+          "total_frames": 247,
+          "coverage": 0.3534,
+          "intervals": [
+            [
+              440,
+              445
+            ],
+            [
+              454,
+              455
+            ],
+            [
+              458,
+              699
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\91_32.bvh",
+      "fps": 25.0,
+      "n_frames": 3725,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "91_32.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\93_04.bvh",
+      "fps": 25.0,
+      "n_frames": 507,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "93_04.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\cmu_mocap_sample\\94_11.bvh",
+      "fps": 25.0,
+      "n_frames": 4810,
+      "n_joints": 212,
+      "profile": "default",
+      "feet": [
+        "rfoot",
+        "lfoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "94_11.bvh",
+        "unit": "源单位 × scale=1.0",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [
+          {
+            "rule": "joint_rotation_limit",
+            "joint": "rhip",
+            "max_deg": 170.0,
+            "max_observed_deg": 172.6,
+            "runs": [
+              [
+                2558,
+                2560
+              ]
+            ],
+            "n_frames": 2
+          }
+        ],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 1,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {
+        "joint_rotation_limit": {
+          "n_intervals": 1,
+          "total_frames": 2,
+          "coverage": 0.0004,
+          "intervals": [
+            [
+              2558,
+              2560
+            ]
+          ]
+        }
+      },
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    }
+  ]
+}

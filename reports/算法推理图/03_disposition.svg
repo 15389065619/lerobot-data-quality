@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 690" width="720" height="690" role="img" aria-label="处置推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m7" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：为什么这一集只进 review，不自动删</text>
+<rect x="40" y="54" width="640" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">输入事实：frame_count_abnormal</text>
+<text x="60" y="104" class="tc">frames=120 · upper=85 · direction=too_many</text>
+<path d="M360 118 V132" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="132" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="153" class="th">① 超出倍数</text>
+<text x="60" y="173" class="tc">exceed = 120 / 85 = 1.41</text>
+<path d="M360 186 V200" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="200" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="221" class="th">② 严重度</text>
+<text x="60" y="241" class="tc">1.41 &lt; 1.5 → severity = warning（不是 error）</text>
+<path d="M360 254 V268" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="268" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="289" class="th">③ 硬损坏检查</text>
+<text x="60" y="309" class="ts">命中 HARD_DROP_CODES，但 severity ≠ error → 不自动删</text>
+<path d="M360 322 V336" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="336" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="357" class="th">④ 结构修复检查</text>
+<text x="60" y="377" class="ts">meta 段数 = 1 → 无 split / window 计划</text>
+<path d="M360 390 V404" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="404" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="425" class="th">⑤ 修复动作检查</text>
+<text x="60" y="445" class="ts">非软规则，也无 REPAIR_ACTION → 不进入 repair</text>
+<path d="M360 458 V472" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="472" width="640" height="54" rx="8" fill="var(--warning-soft)" stroke="var(--warning)"/>
+<text x="60" y="493" class="th" fill="var(--warning)">⇒ 路由结论：warning 且无修复 → review</text>
+<text x="60" y="513" class="ts" fill="var(--warning)">不自动删；--on-review drop 才强制剔除</text>
+<path d="M360 526 V542" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="542" width="640" height="60" rx="12" fill="var(--surface-muted)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="566" class="th">熔断检查</text>
+<text x="60" y="588" class="ts">单规则命中 31% &lt; 95%；drop 比例 12% &lt; 80% → 不触发熔断</text>
+<rect x="40" y="614" width="640" height="56" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="638" class="ts">反例：exceed=2.0 → severity=error → drop</text>
+<text x="60" y="656" class="ts">反例：meta 2 段与回退点吻合 → split repair，仍不删</text>
+</svg>

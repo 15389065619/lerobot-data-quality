@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 710" width="720" height="710" role="img" aria-label="跳变检测推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m5" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：为什么第 317 帧被判为尖峰</text>
+<rect x="40" y="54" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">全库每集峰值 P_i</text>
+<text x="60" y="104" class="tc">P = [0.31, 0.42, 0.47]</text>
+<rect x="380" y="54" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="80" class="th">当前候选 Δ*</text>
+<text x="400" y="104" class="tc">f=317 · dim=j · Δ*=0.91</text>
+<path d="M190 122 V150" class="arr" marker-end="url(#m5)"/>
+<path d="M530 122 V150" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="150" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="176" class="th">median / MAD</text>
+<text x="60" y="200" class="tc">m=0.42 · MAD=0.05</text>
+<rect x="380" y="150" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="176" class="th">邻域 |Δ| 中位数</text>
+<text x="400" y="200" class="tc">loc_med = 0.12</text>
+<path d="M190 218 V246" class="arr" marker-end="url(#m5)"/>
+<path d="M530 218 V246" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="246" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="272" class="th">σ = 1.4826 × 0.05 = 0.074</text>
+<text x="60" y="296" class="tc">T = max(1, 0.42 + 3×0.074) = 0.642</text>
+<rect x="380" y="246" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="272" class="th">ratio = 0.91 / 0.12 = 7.6</text>
+<text x="400" y="296" class="ts">邻域参考 loc_med = 0.12</text>
+<path d="M190 314 V342" class="arr" marker-end="url(#m5)"/>
+<path d="M530 314 V342" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="342" width="640" height="128" rx="12" fill="var(--surface-muted)" stroke="var(--border)"/>
+<text x="60" y="368" class="th">四道闸：AND</text>
+<text x="60" y="396" class="ts">① Δ* &gt; T：0.91 &gt; 0.642 ✓</text>
+<text x="380" y="396" class="ts">② 连续维：非四元数 ✓</text>
+<text x="60" y="424" class="ts">③ run：1 &lt; 3 ✓</text>
+<text x="380" y="424" class="ts">④ 局部比值：7.6 ≥ 3 ✓</text>
+<text x="60" y="452" class="ts">四道闸全真 → 候选成立；任一道为假 → keep</text>
+<path d="M360 470 V494" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="494" width="640" height="58" rx="12" fill="var(--brand-soft)" stroke="var(--brand)"/>
+<text x="60" y="518" class="th" fill="var(--brand-text)">结论：finding(f=317, dim=j)</text>
+<text x="60" y="540" class="tc" fill="var(--brand-text)">exceed = 0.91 / 0.642 = 1.42</text>
+<path d="M360 552 V570" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="570" width="640" height="54" rx="12" fill="var(--warning-soft)" stroke="var(--warning)"/>
+<text x="60" y="594" class="th" fill="var(--warning)">处置：1.42 &lt; 1.5 → 降级 warning → review</text>
+<text x="60" y="614" class="ts" fill="var(--warning)">不自动删；可人工 keep / drop</text>
+<rect x="40" y="642" width="640" height="48" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="664" class="ts">反例：同 Δ*=0.91，若 run=4 → 包络 keep；若 q 与 −q → 姿态不变 keep</text>
+</svg>

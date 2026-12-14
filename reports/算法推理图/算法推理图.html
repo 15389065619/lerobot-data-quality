@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeRobot 数据质检 · 算法推理图</title>
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:#171717;font-family:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif}
+  .page{max-width:1040px;margin:0 auto;padding:40px 32px 56px}
+  .head{border-bottom:1px solid rgba(23,23,23,.12);padding-bottom:20px;margin-bottom:28px}
+  .head h1{margin:0 0 8px;font-size:24px;line-height:34px;font-weight:600}
+  .head p{margin:0;color:#52525B;font-size:14px;line-height:22px}
+  .figure{margin:0 0 40px;padding:20px;border:1px solid rgba(23,23,23,.10);border-radius:12px;background:#fff;break-inside:avoid;page-break-inside:avoid}
+  .figure h2{margin:0 0 12px;font-size:17px;line-height:26px;font-weight:600}
+  .canvas{width:100%;background:#fff}
+  .canvas svg{display:block;width:100%;height:auto}
+  .caption{margin:12px 0 0;color:#52525B;font-size:13px;line-height:21px}
+  .note{margin:0 0 28px;padding:12px 14px;border-radius:10px;background:#F7F7F8;color:#52525B;font-size:13px;line-height:21px}
+  @media print{
+    body{background:#fff}
+    .page{max-width:none;padding:0}
+    .figure{margin:0 0 18mm;border:0;padding:0;break-after:page;page-break-after:always}
+    .figure:last-child{break-after:auto;page-break-after:auto}
+    .head{margin-bottom:10mm}
+  }
+</style>
+</head>
+<body>
+  <main class="page">
+    <header class="head">
+      <h1>LeRobot 数据质检 · 算法推理图</h1>
+      <p>每张图回答一个具体问题：给定这组数值，算法凭什么得出这个结论；以及条件翻转时结论会怎么变。</p>
+    </header>
+    <div class="note">可直接打印为 PDF，或单独转发下方 PNG / SVG。图中数值为一次具体推演，公式与阈值来自 LeRobot 质检代码。</div>
+    
+    <section class="figure" id="fig1">
+      <h2>跳变检测：从分布到 finding 的推理链</h2>
+      <div class="canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 710" width="720" height="710" role="img" aria-label="跳变检测推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m5" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：为什么第 317 帧被判为尖峰</text>
+<rect x="40" y="54" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">全库每集峰值 P_i</text>
+<text x="60" y="104" class="tc">P = [0.31, 0.42, 0.47]</text>
+<rect x="380" y="54" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="80" class="th">当前候选 Δ*</text>
+<text x="400" y="104" class="tc">f=317 · dim=j · Δ*=0.91</text>
+<path d="M190 122 V150" class="arr" marker-end="url(#m5)"/>
+<path d="M530 122 V150" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="150" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="176" class="th">median / MAD</text>
+<text x="60" y="200" class="tc">m=0.42 · MAD=0.05</text>
+<rect x="380" y="150" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="176" class="th">邻域 |Δ| 中位数</text>
+<text x="400" y="200" class="tc">loc_med = 0.12</text>
+<path d="M190 218 V246" class="arr" marker-end="url(#m5)"/>
+<path d="M530 218 V246" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="246" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="272" class="th">σ = 1.4826 × 0.05 = 0.074</text>
+<text x="60" y="296" class="tc">T = max(1, 0.42 + 3×0.074) = 0.642</text>
+<rect x="380" y="246" width="300" height="68" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="272" class="th">ratio = 0.91 / 0.12 = 7.6</text>
+<text x="400" y="296" class="ts">邻域参考 loc_med = 0.12</text>
+<path d="M190 314 V342" class="arr" marker-end="url(#m5)"/>
+<path d="M530 314 V342" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="342" width="640" height="128" rx="12" fill="var(--surface-muted)" stroke="var(--border)"/>
+<text x="60" y="368" class="th">四道闸：AND</text>
+<text x="60" y="396" class="ts">① Δ* &gt; T：0.91 &gt; 0.642 ✓</text>
+<text x="380" y="396" class="ts">② 连续维：非四元数 ✓</text>
+<text x="60" y="424" class="ts">③ run：1 &lt; 3 ✓</text>
+<text x="380" y="424" class="ts">④ 局部比值：7.6 ≥ 3 ✓</text>
+<text x="60" y="452" class="ts">四道闸全真 → 候选成立；任一道为假 → keep</text>
+<path d="M360 470 V494" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="494" width="640" height="58" rx="12" fill="var(--brand-soft)" stroke="var(--brand)"/>
+<text x="60" y="518" class="th" fill="var(--brand-text)">结论：finding(f=317, dim=j)</text>
+<text x="60" y="540" class="tc" fill="var(--brand-text)">exceed = 0.91 / 0.642 = 1.42</text>
+<path d="M360 552 V570" class="arr" marker-end="url(#m5)"/>
+<rect x="40" y="570" width="640" height="54" rx="12" fill="var(--warning-soft)" stroke="var(--warning)"/>
+<text x="60" y="594" class="th" fill="var(--warning)">处置：1.42 &lt; 1.5 → 降级 warning → review</text>
+<text x="60" y="614" class="ts" fill="var(--warning)">不自动删；可人工 keep / drop</text>
+<rect x="40" y="642" width="640" height="48" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="664" class="ts">反例：同 Δ*=0.91，若 run=4 → 包络 keep；若 q 与 −q → 姿态不变 keep</text>
+</svg></div>
+      <p class="caption">输入峰值分布与候选帧，推导 T，再逐项通过四道闸；exceed 决定严重度。</p>
+    </section>
+    <section class="figure" id="fig2">
+      <h2>编号对齐：从两组 ID 到 remapped 的推理链</h2>
+      <div class="canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 560" width="720" height="560" role="img" aria-label="编号对齐推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m6" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：这组编号为什么可以 remap</text>
+<rect x="40" y="54" width="300" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">data 侧编号 D</text>
+<text x="60" y="104" class="tc">D = [0, 1, 2, 3]</text>
+<rect x="380" y="54" width="300" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="80" class="th">meta 侧编号 M</text>
+<text x="400" y="104" class="tc">420010 … 420040（4 个）</text>
+<path d="M190 118 V140" class="arr" marker-end="url(#m6)"/>
+<path d="M530 118 V140" class="arr" marker-end="url(#m6)"/>
+<rect x="40" y="140" width="640" height="250" rx="12" fill="var(--surface-muted)" stroke="var(--border)"/>
+<text x="60" y="166" class="th">证据逐项计算（五项全过才映射）</text>
+<text x="60" y="196" class="ts">① 集合相等？</text>
+<text x="650" y="196" text-anchor="end" class="ts">否：D ≠ M</text>
+<text x="60" y="232" class="ts">② 数量</text>
+<text x="650" y="232" text-anchor="end" class="tc">|D| = 4，|M| = 4 ✓</text>
+<text x="60" y="268" class="ts">③ 顺序</text>
+<text x="650" y="268" text-anchor="end" class="tc">sorted(D) = [0,1,2,3] ✓</text>
+<text x="60" y="304" class="ts">④ 行数一致率</text>
+<text x="650" y="304" text-anchor="end" class="tc">42/42 = 100% ≥ 99% ✓</text>
+<text x="60" y="340" class="ts">⑤ 视频窗口一致率</text>
+<text x="650" y="340" text-anchor="end" class="tc">8/8 = 100% ≥ 99% ✓</text>
+<text x="60" y="370" class="ts">任一项失败 → ambiguous，禁止猜测映射</text>
+<path d="M360 390 V412" class="arr" marker-end="url(#m6)"/>
+<rect x="40" y="412" width="640" height="64" rx="12" fill="var(--brand-soft)" stroke="var(--brand)"/>
+<text x="60" y="436" class="th" fill="var(--brand-text)">⇒ 全部通过：mode = remapped</text>
+<text x="60" y="458" class="tc" fill="var(--brand-text)">map：0→420010，1→420020，2→420030，3→420040</text>
+<rect x="40" y="492" width="640" height="52" rx="12" fill="var(--warning-soft)" stroke="var(--warning)" stroke-dasharray="5 5"/>
+<text x="60" y="516" class="ts" fill="var(--warning)">反例：若 ④ 只有 3/4 = 75% &lt; 99% ⇒ ambiguous，不猜映射、meta 定位关闭</text>
+<text x="60" y="534" class="ts" fill="var(--warning)">宁可报“定位不可评估”，也不制造假 episode_read_error</text>
+</svg></div>
+      <p class="caption">集合不同不能直接映射；数量、顺序、行数、视频窗口五项证据全过才建立 data→meta。</p>
+    </section>
+    <section class="figure" id="fig3">
+      <h2>处置决策：从硬损坏事实到 review 的推理链</h2>
+      <div class="canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 690" width="720" height="690" role="img" aria-label="处置推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m7" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：为什么这一集只进 review，不自动删</text>
+<rect x="40" y="54" width="640" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">输入事实：frame_count_abnormal</text>
+<text x="60" y="104" class="tc">frames=120 · upper=85 · direction=too_many</text>
+<path d="M360 118 V132" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="132" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="153" class="th">① 超出倍数</text>
+<text x="60" y="173" class="tc">exceed = 120 / 85 = 1.41</text>
+<path d="M360 186 V200" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="200" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="221" class="th">② 严重度</text>
+<text x="60" y="241" class="tc">1.41 &lt; 1.5 → severity = warning（不是 error）</text>
+<path d="M360 254 V268" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="268" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="289" class="th">③ 硬损坏检查</text>
+<text x="60" y="309" class="ts">命中 HARD_DROP_CODES，但 severity ≠ error → 不自动删</text>
+<path d="M360 322 V336" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="336" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="357" class="th">④ 结构修复检查</text>
+<text x="60" y="377" class="ts">meta 段数 = 1 → 无 split / window 计划</text>
+<path d="M360 390 V404" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="404" width="640" height="54" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="425" class="th">⑤ 修复动作检查</text>
+<text x="60" y="445" class="ts">非软规则，也无 REPAIR_ACTION → 不进入 repair</text>
+<path d="M360 458 V472" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="472" width="640" height="54" rx="8" fill="var(--warning-soft)" stroke="var(--warning)"/>
+<text x="60" y="493" class="th" fill="var(--warning)">⇒ 路由结论：warning 且无修复 → review</text>
+<text x="60" y="513" class="ts" fill="var(--warning)">不自动删；--on-review drop 才强制剔除</text>
+<path d="M360 526 V542" class="arr" marker-end="url(#m7)"/>
+<rect x="40" y="542" width="640" height="60" rx="12" fill="var(--surface-muted)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="566" class="th">熔断检查</text>
+<text x="60" y="588" class="ts">单规则命中 31% &lt; 95%；drop 比例 12% &lt; 80% → 不触发熔断</text>
+<rect x="40" y="614" width="640" height="56" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 5"/>
+<text x="60" y="638" class="ts">反例：exceed=2.0 → severity=error → drop</text>
+<text x="60" y="656" class="ts">反例：meta 2 段与回退点吻合 → split repair，仍不删</text>
+</svg></div>
+      <p class="caption">硬损坏也要看严重度；刚越界 1.5 倍以内降级 warning，没有修复计划就转 review。</p>
+    </section>
+  </main>
+</body>
+</html>

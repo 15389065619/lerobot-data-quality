@@ -27,7 +27,7 @@
 | Review | 规则无法裁决（如 action 跳变可能是真实操作） | 导出复核队列转人工，结论可回灌覆盖系统判定 |
 | Drop | 不可修复的硬损坏 | 剔除，报告中保留证据链 |
 
-在演示数据集（36 条 episode，注入 13 处 episode 级异常，另把 `stats.json` 改成过期值以覆盖 `stats_stale` 重算路径）上，实测分布是保留 24 / 修复 2 / 复核 3 / 剔除 7。按「有异常就删」处理要删 12 处，其中 5 处经自动修复或转人工复核留在了数据集里。
+在演示数据集（36 条 episode，注入 13 处 episode 级异常，另把 `stats.json` 改成过期值以覆盖 `stats_stale` 重算路径）上，实测分布是保留 25 / 修复 2 / 复核 2 / 剔除 7。按「有异常就删」处理要删 12 处，其中 4 处经自动修复或转人工复核留在了数据集里，另有 1 处 info 级仅记录不改数据。
 
 硬损坏默认整集剔除，但有一个**显式白名单改判**：孤立多 take 集的 `frame_count_abnormal(too_many)`，只要 meta 段长与物理 `frame_index` 回退点逐段吻合，就改判为 `repair(split)` 而不是丢弃。白名单当前只含 `frame_count_abnormal`，其余硬损坏码照旧剔除；拆分还受段数 ≤10、最长/最短段比 ≤5、以及「段内含局部缺陷证据则转复核」三道兜底约束。这套设计把"宁可错杀"改成"有证据才救"，同时保持新增硬损坏码默认不放行。
 
@@ -51,7 +51,7 @@ flowchart TD
     subgraph CORE[质检核心]
         L["① loader<br/>只读加载 · 逐文件容错<br/>损坏文件记账不中断"]
         CTX["② 规则上下文构建<br/>自适应阈值推导<br/>median ± k·1.4826·MAD"]
-        V["② validator 规则引擎<br/>19 条 episode 级规则 + 8 条点云规则<br/>证据结构化产出"]
+        V["② validator 规则引擎<br/>20 条 episode 级规则 + 8 条点云规则<br/>证据结构化产出"]
         P["③ policy 分级处置<br/>severity × 可修复性 → Keep/Repair/Review/Drop"]
     end
 
@@ -144,6 +144,19 @@ BEHAVIOR-1K 这类数据集的 `meta/episodes` 用全局 episode ID（420010, 42
 
 修复前后的结论文档在 `docs/EVAL.md`：20 个 episode 从「20 error / 全量剔除」变为「19 keep + 1 review（真实的 action 跳变）」。
 
+### 3.5 清洗产物的不变量
+
+清洗器的捷径分支必须先校验前置假设，否则「命令成功」只代表没抛异常，不代表产物可用：
+
+| 不变量 | 违反时的表现 | 现行约束 |
+|---|---|---|
+| 视图持有的 episode = 产物声明的 episode | `info` 说 5 集，parquet/meta 里 85 集 | 子集视图（`--max_episodes`）禁用 `copy_untouched` / `reindex_untouched` 与 CLI 捷径，强制逐集重建；两个复制函数入口直接 `ValueError` |
+| 声明的 video 特征必须有物理文件 | 官方 `DatasetReader` 找 mp4 时报文件缺失 | 整路无文件的相机从 `info` / `meta/episodes` / `stats` 一并剔除，告警写入 `quality_cleaning_notes.json`；只缺部分集的不做全局删除，交 `video_missing` 逐集复核 |
+| 视频窗口必须是有效区间 | `from=0, to=-1` 写进 meta，校验跨度 -30 帧 | v2.x 缺时间戳时按 `episode_length / fps` 补窗口，裁帧场景同步收窄 |
+| info / data 行数 / meta 长度 / 视频帧数 / stats 计数同口径 | 统计与数据规模错位，归一化口径被污染 | 发布前 `verify()` 交叉核对，违规写入 notes；产出 0 集等硬失败直接中止 |
+
+四个不变量对应 2026-12-07 实测踩到的两个缺陷，复盘见 `docs/POSTMORTEM.md` 案例 7。
+
 ---
 
 ## 4. 扩展性
@@ -187,7 +200,7 @@ BEHAVIOR-1K 这类数据集的 `meta/episodes` 用全局 episode ID（420010, 42
 
 ## 6. 质量保障
 
-- 436 个单元/集成测试，覆盖串行与并行一致性、断点续传逐位一致、容错注入、配置回退，分支覆盖率实测 74%；
+- 529 个单元/集成测试（2026-12-08），覆盖串行与并行一致性、断点续传逐位一致、容错注入、配置回退；CI 强制分支覆盖率门槛 64%；
 - 并发结果与串行逐位一致（future 完成顺序不确定，归并后按键排序重建）；
 - 报告含数据集结构指纹（info.json 字节 + episode/帧计数 + 全部分片的相对路径、大小、mtime，不是全量内容哈希）、配置快照、自适应阈值推导依据，历次运行可 diff；
 - 任意单点文件损坏都不中断流水线，只产生带证据的处置结论。
@@ -196,13 +209,14 @@ BEHAVIOR-1K 这类数据集的 `meta/episodes` 用全局 episode ID（420010, 42
 
 ## 7. 附录：规则与 Schema 契约全表
 
-### 7.1 episode 级规则（19 条）
+### 7.1 episode 级规则（20 条）
 
 | 规则 | 级别 | 处置 | 说明 |
 |---|---|---|---|
 | `nan_state` / `nan_action` | error | drop / trim | NaN/Inf。只出现在首尾时可以裁剪保留，中段则丢弃 |
 | `action_jump` | warning | review | 逐维阈值取自每集最大跳变的稳健包络，不是逐帧 median，步进保持和度制数据不误报。超阈倍数 <1.5 时降为 info：阈值本来就在分布尾部，边缘命中多是快速但连续的正常动作 |
 | `state_jump` | warning | review | state 单帧突跳（追踪丢失、重置、瞬移）。软规则（tier=soft），配置成 error 也不会自动 drop，只交人工复核 |
+| `state_wrap` | info | keep | state 角度跨 ±π 边界的表示等价（数据自洽，卷绕不代表缺陷）。软规则（tier=soft），仅记录不改数据，下游按连续量使用需自行 unwrap |
 | `frame_count_abnormal` | error | drop / repair(split) | 自适应区间，过短无法构成时序窗口。过长（`too_many`）且 meta 多段与物理回退点吻合时，走显式白名单改判为拆分；段数 >10、段长比 >5 或段内含局部缺陷时转复核 |
 | `timestamp_not_monotonic` | warning | repair | 用 frame_index/fps 重建时间轴 |
 | `timestamp_step_deviation` | info | keep | 掉帧或时钟抖动，仅记录 |

@@ -249,6 +249,8 @@ python main.py --dataset_path data/hf_retest/tokyo_u_lsmo --output_dir outputs_h
 
 点云扫描占单进程耗时的 89%，因此并行重点放在 `(parquet 文件, row group)` 分片粒度。8 项产物在归一化时间戳与输出路径后与串行**逐字节一致**，`tests/test_parallel.py` 把这条不变量钉死。
 
+上表是体素哈希优化前的口径。把邻域计数从全配对改成体素哈希后（计数逐点一致，`tests/test_pointcloud.py::test_neighbor_counts_matches_pairwise` 固定），同一台机器上 18374 帧的点云扫描从 ~178 s 降到 ~70 s（单帧 8.9 → 3.1 ms，其中邻域计数 7.8 → 2.0 ms），8 进程 ~20 s；清洗阶段也支持按分片并发，落盘仍由主进程原子替换。
+
 ## 4. 容错与断点续传（故障注入 + 四连跑）
 
 把 `gym_xarm_pointcloud` 复制一份，人为损坏其中一个 parquet 分片（`file-001.parquet` 写成 82 字节垃圾）：
@@ -262,7 +264,7 @@ python main.py --dataset_path data/hf_retest/tokyo_u_lsmo --output_dir outputs_h
 
 ## 5. 测试与 CI
 
-- **436 个用例 / 60 个测试文件**（2026-11-30 `python -m pytest tests --collect-only -q` 实测）。逐文件数量以 collect 输出为准，文档不保留会过期的分项小计。
+- **529 个用例 / 68 个测试文件**（2026-12-08 `python -m pytest tests` 实测全绿）。逐文件数量以 collect 输出为准，文档不保留会过期的分项小计。
   - `tests/test_rosbag_loader_e2e.py` 需可选依赖 `rosbags`，本机未装时模块顶层 `importorskip` 会在收集阶段整文件跳过。
 - 覆盖率 **73.73%**（branch=true；2026-11-13 那次 CI 运行 `Required test coverage of 64.0% reached. Total coverage: 73.73%`，门槛由 pyproject 的 `fail_under=64` 强制，只升不降）
   - 这个数需装 `requirements-dev.txt` 后跑 `python -m pytest tests -q --cov --cov-branch` 复算，或直接看 Actions 最新 CI 日志（CI 三个 Python 版本都装了 `rosbags`）。
@@ -845,3 +847,70 @@ for h in (0.02, 0.03, 0.05):
     f = rule_foot_skating(clip, ("LeftToeBase", "RightToeBase"), h_max=h, speed_max=0.4)
     print(h, sum(x["n_frames"] for x in f), sum(len(x["runs"]) for x in f))
 ```
+
+---
+
+## 16. 清洗修复验证：外部数据集补测（2026-12-07）
+
+目的：用三份没参与调参的外部数据验证「v3.0 格式 / 点云 / 光捕」三条链路，并回归清洗器的子集视图与视频窗口逻辑。全部为只读质检，源数据未改动。
+
+环境与 §0 相同：Windows 11 / Python 3.11.7 / 纯 CPU。
+
+### 16.1 LeRobot v3.0：lerobot/aloha_mobile_cabinet
+
+85 ep / 127,500 帧 / 50 fps / 3 相机，额外带旧数据没有的 `observation.effort`、`next.done` 字段。
+
+| 项 | 结果 |
+|---|---|
+| 加载与数据集级审计 | 正常，数据集级问题 0 |
+| episode 质检 | 85/85 keep，error / warning / info 全 0，health=clean |
+| 点云阶段 | 未声明 `[N, D]` 特征，正确跳过 |
+| 报告 | `outputs/verify_aloha_mobile/quality_report.json` |
+
+本节暴露并修复了一个清洗缺陷：`--max_episodes 5` 搭配清洗时，`copy_untouched` 整份复制源目录，`info/stats` 却按子集重写，产物变成「info 5 集 / parquet 85 集 / 视频 127,500 帧」。修复后同一命令的产物为 5 集 / 7,500 行 / 7,500 帧 × 3 相机，四源一致。
+
+### 16.2 点云：rishabhrj11/gym-xarm-pointcloud-v0
+
+53 ep / 21,167 帧 / `observation.environment_state [512, 6]`，与 §2 的 50 集版本是不同分片。
+
+| 项 | 结果 |
+|---|---|
+| episode 质检 | 39 keep / 14 review（`state_jump`，软规则）/ 0 drop |
+| 点云质检 | 21,167 / 21,167 帧有效，8 条规则 0 命中，health=clean |
+| 自动标定 | 工作空间 [-0.51, 0.09, 0.06] ~ [0.48, 0.64, 1.09]，离群半径 0.0629 m，场景尺度 1.146 m |
+| 点云清洗 | noop，0 帧修复；parquet 仍为 `list<list<float>>`，schema 未破坏 |
+
+产物：`outputs/verify_pc_v0/quality_report.json`、`pointcloud_report.json`。
+
+### 16.3 光捕 BVH：EntVista/metrixel-cmu-mocap-clean
+
+96 段 / 110,700 帧 / 38 关节 / 60 与 120 fps 混合，官方说明做过防滑处理。
+
+| 规则 | 命中段数 | 涉及文件 | 最大证据 |
+|---|---:|---:|---|
+| joint_rotation_limit | 32 | 21 / 96 | 180°（cartwheel / jump 类） |
+| foot_skating | 123 | 66 / 96 | 0.893 m/s（阈值 0.4） |
+| flight_phase | 27 | 27 / 96 | 信息留痕，跳/跑腾空属动作本身 |
+| timestamp_gaps / duplicates / bone_length_drift | 0 | 0 | — |
+| 解析失败 | 0 | — | 退出码 6（有 findings，符合设计） |
+
+报告：`reports/gait/metrixel_cmu_bvh_report.json`。足滑命中与「官方已防滑」的声明冲突，可能是接触相口径差异，也可能是残留；**本节不做定性结论**，需人工抽 2 段回放确认。
+
+### 16.4 真实 v2.1：kuavo4_hotel_services 的 100% 缺视频
+
+484 ep / 95,188 帧 / 声称 3 路相机。实测 `video_missing` 命中 484 / 484：两路腕部一个 mp4 都没有，前视也只有 156 个（应为 484）。按证据分流后走人工 override：
+
+| 类别 | 集数 | 帧数 | 处置 |
+|---|---:|---:|---|
+| 三路相机全无视频 | 328 | 65,459 | drop |
+| 仅缺腕部、前视存在 | 156 | 29,729 | keep，腕部声明由 cleaner 剔除 |
+
+产物：156 ep / 29,729 帧 / 156 个前视 mp4，`verify ok=True`。报告 `outputs/verify_kuavo4/quality_report.json`，产物 `outputs/verify_kuavo4_keep156/cleaned_dataset`。
+
+本节暴露并修复了第二个清洗缺陷：v2.x 的 meta 没有视频时间戳时 `video_location` 返回 `(0, -1)`，整文件物化把 `to_timestamp=-1` 原样写回，156 集全部 `video_span_mismatch`（跨度 -30 帧）。修复后窗口为 `0 ~ length / fps`，裁帧场景同步收窄。
+
+### 16.5 结论与边界
+
+- 三条链路在三份新数据上都按预期工作：v3.0 新字段不误报、点云干净、光捕能出 findings；
+- 两个清洗缺陷均由补测暴露（全量视图假设、缺失时间戳），已修复并补 9 个回归测试，全量 514 passed；
+- 边界：kuavo4 的 328 集被 drop 是「零视频」事实判断，不代表其动作质量；metrixel 的足滑命中未定性，不能当缺陷率引用。

@@ -200,6 +200,8 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 - `reviewer_disposition`：`keep` / `repair` / `review` / `drop`
 - `reviewer_note`：裁决依据
 
+> `repair` 只在两类情况下生效：该集已有自动修复计划（trim/split/window），或病因可映射到明确的 `timestamps`/`index` 重建。硬损坏（中段 NaN、缺视频、读取失败等）填 `repair` 会被拒绝并保留原处置——避免只重建索引却把缺陷原样写进清洗产物。此类 episode 请选 `keep` 或 `drop`，或先离线修复后重跑。
+
 本次填写的关键内容（`artifacts/tutorial_omx/review_decisions.csv`）：
 
 | ep | 裁决 | 依据 |

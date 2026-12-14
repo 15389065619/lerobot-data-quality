@@ -1,0 +1,733 @@
+{
+  "source_dir": "data\\external\\lafan1_resolved\\extracted\\bvh",
+  "scale": 0.01,
+  "up_axis": "y",
+  "ground_z": null,
+  "n_files_scanned": 20,
+  "n_episodes": 20,
+  "n_errors": 0,
+  "summary_findings_by_rule": {},
+  "summary_intervals_by_rule": {},
+  "episodes": [
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\aiming1_subject1.bvh",
+      "fps": 59.9988,
+      "n_frames": 14367,
+      "n_joints": 96,
+      "profile": "aiming",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "aiming1_subject1.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\aiming1_subject4.bvh",
+      "fps": 59.9988,
+      "n_frames": 14367,
+      "n_joints": 96,
+      "profile": "aiming",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "aiming1_subject4.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\aiming2_subject2.bvh",
+      "fps": 59.9988,
+      "n_frames": 18343,
+      "n_joints": 96,
+      "profile": "aiming",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "aiming2_subject2.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\aiming2_subject3.bvh",
+      "fps": 59.9988,
+      "n_frames": 18343,
+      "n_joints": 96,
+      "profile": "aiming",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "aiming2_subject3.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\aiming2_subject5.bvh",
+      "fps": 59.9988,
+      "n_frames": 18343,
+      "n_joints": 96,
+      "profile": "aiming",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "aiming2_subject5.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance1_subject1.bvh",
+      "fps": 59.9988,
+      "n_frames": 7889,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance1_subject1.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance1_subject2.bvh",
+      "fps": 59.9988,
+      "n_frames": 7889,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance1_subject2.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance1_subject3.bvh",
+      "fps": 59.9988,
+      "n_frames": 7889,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance1_subject3.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance2_subject1.bvh",
+      "fps": 59.9988,
+      "n_frames": 13541,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance2_subject1.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance2_subject2.bvh",
+      "fps": 59.9988,
+      "n_frames": 13541,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance2_subject2.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance2_subject3.bvh",
+      "fps": 59.9988,
+      "n_frames": 13541,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance2_subject3.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance2_subject4.bvh",
+      "fps": 59.9988,
+      "n_frames": 13541,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance2_subject4.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\dance2_subject5.bvh",
+      "fps": 59.9988,
+      "n_frames": 13541,
+      "n_joints": 96,
+      "profile": "dance",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "dance2_subject5.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp1_subject1.bvh",
+      "fps": 59.9988,
+      "n_frames": 10093,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp1_subject1.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp1_subject4.bvh",
+      "fps": 59.9988,
+      "n_frames": 10093,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp1_subject4.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp1_subject5.bvh",
+      "fps": 59.9988,
+      "n_frames": 10093,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp1_subject5.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp2_subject2.bvh",
+      "fps": 59.9988,
+      "n_frames": 9835,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp2_subject2.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp2_subject3.bvh",
+      "fps": 59.9988,
+      "n_frames": 9835,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp2_subject3.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fallAndGetUp3_subject1.bvh",
+      "fps": 59.9988,
+      "n_frames": 6131,
+      "n_joints": 96,
+      "profile": "fallAndGetUp",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fallAndGetUp3_subject1.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    },
+    {
+      "file": "data\\external\\lafan1_resolved\\extracted\\bvh\\fight1_subject2.bvh",
+      "fps": 59.9988,
+      "n_frames": 14693,
+      "n_joints": 96,
+      "profile": "fight",
+      "feet": [
+        "RightFoot",
+        "LeftFoot"
+      ],
+      "source": {
+        "source": "bvh",
+        "file": "fight1_subject2.bvh",
+        "unit": "源单位 × scale=0.01 → 米",
+        "up_axis": "y",
+        "rotation_unit": "度（BVH 标准，解析时转弧度）",
+        "rotation_convention": "CHANNELS 声明顺序内旋左乘"
+      },
+      "structural_issues": [],
+      "findings": {
+        "timestamp_gaps": [],
+        "timestamp_duplicates": [],
+        "joint_rotation_limit": [],
+        "bone_length_drift": []
+      },
+      "n_findings": {
+        "timestamp_gaps": 0,
+        "timestamp_duplicates": 0,
+        "joint_rotation_limit": 0,
+        "bone_length_drift": 0
+      },
+      "rule_intervals": {},
+      "notes": [
+        "--skip-spatial：空间规则未运行（源单位未标定时必须跳过，否则速度阈值按错误单位计算）"
+      ]
+    }
+  ]
+}

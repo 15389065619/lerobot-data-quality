@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 560" width="720" height="560" role="img" aria-label="编号对齐推理链"><style>
+svg{--surface:#F7F7F8;--surface-muted:#EFEFF2;--text:#171717;--text-muted:#52525B;--border:rgba(23,23,23,.12);--brand:#0FDC78;--brand-soft:#E5FFF2;--brand-text:#004D26;--warning:#B45309;--warning-soft:#FEF3C7;--danger:#B91C1C;--danger-soft:#FEE2E2;--font-sans:"Microsoft YaHei","PingFang SC","Segoe UI",Roboto,sans-serif;--font-mono:"JetBrains Mono",Consolas,"Courier New",monospace}
+.th{fill:var(--text);font:500 14px/20px var(--font-sans)}
+.ts{fill:var(--text-muted);font:400 12px/18px var(--font-sans)}
+.tc{fill:var(--text);font:500 13px/20px var(--font-mono)}
+.arr{stroke:var(--text-muted);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<defs><marker id="m6" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="var(--text-muted)"/></marker></defs>
+<text x="40" y="34" class="th">推理链：这组编号为什么可以 remap</text>
+<rect x="40" y="54" width="300" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="60" y="80" class="th">data 侧编号 D</text>
+<text x="60" y="104" class="tc">D = [0, 1, 2, 3]</text>
+<rect x="380" y="54" width="300" height="64" rx="12" fill="var(--surface)" stroke="var(--border)"/>
+<text x="400" y="80" class="th">meta 侧编号 M</text>
+<text x="400" y="104" class="tc">420010 … 420040（4 个）</text>
+<path d="M190 118 V140" class="arr" marker-end="url(#m6)"/>
+<path d="M530 118 V140" class="arr" marker-end="url(#m6)"/>
+<rect x="40" y="140" width="640" height="250" rx="12" fill="var(--surface-muted)" stroke="var(--border)"/>
+<text x="60" y="166" class="th">证据逐项计算（五项全过才映射）</text>
+<text x="60" y="196" class="ts">① 集合相等？</text>
+<text x="650" y="196" text-anchor="end" class="ts">否：D ≠ M</text>
+<text x="60" y="232" class="ts">② 数量</text>
+<text x="650" y="232" text-anchor="end" class="tc">|D| = 4，|M| = 4 ✓</text>
+<text x="60" y="268" class="ts">③ 顺序</text>
+<text x="650" y="268" text-anchor="end" class="tc">sorted(D) = [0,1,2,3] ✓</text>
+<text x="60" y="304" class="ts">④ 行数一致率</text>
+<text x="650" y="304" text-anchor="end" class="tc">42/42 = 100% ≥ 99% ✓</text>
+<text x="60" y="340" class="ts">⑤ 视频窗口一致率</text>
+<text x="650" y="340" text-anchor="end" class="tc">8/8 = 100% ≥ 99% ✓</text>
+<text x="60" y="370" class="ts">任一项失败 → ambiguous，禁止猜测映射</text>
+<path d="M360 390 V412" class="arr" marker-end="url(#m6)"/>
+<rect x="40" y="412" width="640" height="64" rx="12" fill="var(--brand-soft)" stroke="var(--brand)"/>
+<text x="60" y="436" class="th" fill="var(--brand-text)">⇒ 全部通过：mode = remapped</text>
+<text x="60" y="458" class="tc" fill="var(--brand-text)">map：0→420010，1→420020，2→420030，3→420040</text>
+<rect x="40" y="492" width="640" height="52" rx="12" fill="var(--warning-soft)" stroke="var(--warning)" stroke-dasharray="5 5"/>
+<text x="60" y="516" class="ts" fill="var(--warning)">反例：若 ④ 只有 3/4 = 75% &lt; 99% ⇒ ambiguous，不猜映射、meta 定位关闭</text>
+<text x="60" y="534" class="ts" fill="var(--warning)">宁可报“定位不可评估”，也不制造假 episode_read_error</text>
+</svg>

@@ -1,0 +1,1649 @@
+{
+  "source_dir": "data\\external\\c3d_csv",
+  "n_files_scanned": 3,
+  "n_episodes": 3,
+  "n_skipped": 0,
+  "summary_findings_by_rule": {
+    "marker_dropout": 12,
+    "marker_jump": 45
+  },
+  "summary_intervals_by_rule": {
+    "marker_dropout": 9,
+    "marker_jump": 45
+  },
+  "episodes": [
+    {
+      "file": "data\\external\\c3d_csv\\Eb015pi.csv",
+      "kind": "fzmotion_points",
+      "n_frames": 450,
+      "n_markers": 26,
+      "structural_issues": [],
+      "findings": {
+        "marker_dropout": [
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_003",
+            "ratio": 0.0667,
+            "n_nan": 30,
+            "longest_run": 25,
+            "runs": [
+              [
+                0,
+                25
+              ],
+              [
+                445,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_018",
+            "ratio": 0.0911,
+            "n_nan": 41,
+            "longest_run": 41,
+            "runs": [
+              [
+                0,
+                41
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_023",
+            "ratio": 0.1311,
+            "n_nan": 59,
+            "longest_run": 47,
+            "runs": [
+              [
+                343,
+                355
+              ],
+              [
+                403,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_024",
+            "ratio": 0.1044,
+            "n_nan": 47,
+            "longest_run": 47,
+            "runs": [
+              [
+                0,
+                47
+              ]
+            ]
+          }
+        ],
+        "marker_jump": [
+          {
+            "rule": "marker_jump",
+            "marker": "marker_000",
+            "k": 8.0,
+            "median_step": 0.00106,
+            "runs": [
+              [
+                112,
+                135
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                335,
+                336
+              ],
+              [
+                365,
+                389
+              ]
+            ],
+            "max_z": 57.66
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_001",
+            "k": 8.0,
+            "median_step": 0.00123,
+            "runs": [
+              [
+                111,
+                134
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                360,
+                361
+              ],
+              [
+                363,
+                389
+              ]
+            ],
+            "max_z": 43.38
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_002",
+            "k": 8.0,
+            "median_step": 0.00159,
+            "runs": [
+              [
+                112,
+                133
+              ],
+              [
+                191,
+                193
+              ],
+              [
+                201,
+                202
+              ],
+              [
+                209,
+                210
+              ],
+              [
+                221,
+                222
+              ],
+              [
+                241,
+                242
+              ],
+              [
+                244,
+                245
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                364,
+                388
+              ]
+            ],
+            "max_z": 31.7
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_003",
+            "k": 8.0,
+            "median_step": 0.00191,
+            "runs": [
+              [
+                54,
+                65
+              ],
+              [
+                66,
+                67
+              ],
+              [
+                198,
+                218
+              ],
+              [
+                219,
+                220
+              ],
+              [
+                225,
+                226
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                445
+              ]
+            ],
+            "max_z": 23.21
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_004",
+            "k": 8.0,
+            "median_step": 0.00177,
+            "runs": [
+              [
+                54,
+                68
+              ],
+              [
+                198,
+                220
+              ],
+              [
+                312,
+                338
+              ],
+              [
+                434,
+                444
+              ]
+            ],
+            "max_z": 24.0
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_005",
+            "k": 8.0,
+            "median_step": 0.00196,
+            "runs": [
+              [
+                20,
+                21
+              ],
+              [
+                43,
+                44
+              ],
+              [
+                54,
+                67
+              ],
+              [
+                197,
+                218
+              ],
+              [
+                226,
+                227
+              ],
+              [
+                310,
+                312
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                446
+              ]
+            ],
+            "max_z": 35.55
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_006",
+            "k": 8.0,
+            "median_step": 0.0029,
+            "runs": [
+              [
+                111,
+                117
+              ],
+              [
+                153,
+                155
+              ],
+              [
+                167,
+                168
+              ],
+              [
+                245,
+                256
+              ],
+              [
+                363,
+                378
+              ]
+            ],
+            "max_z": 34.92
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_007",
+            "k": 8.0,
+            "median_step": 0.00262,
+            "runs": [
+              [
+                111,
+                125
+              ],
+              [
+                245,
+                263
+              ],
+              [
+                363,
+                383
+              ]
+            ],
+            "max_z": 13.63
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_008",
+            "k": 8.0,
+            "median_step": 0.00251,
+            "runs": [
+              [
+                111,
+                127
+              ],
+              [
+                243,
+                266
+              ],
+              [
+                363,
+                385
+              ]
+            ],
+            "max_z": 12.88
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_009",
+            "k": 8.0,
+            "median_step": 0.00203,
+            "runs": [
+              [
+                110,
+                130
+              ],
+              [
+                245,
+                268
+              ],
+              [
+                363,
+                387
+              ]
+            ],
+            "max_z": 20.59
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_012",
+            "k": 8.0,
+            "median_step": 0.0028,
+            "runs": [
+              [
+                202,
+                210
+              ],
+              [
+                317,
+                322
+              ],
+              [
+                323,
+                324
+              ],
+              [
+                333,
+                334
+              ],
+              [
+                438,
+                445
+              ]
+            ],
+            "max_z": 9.71
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_013",
+            "k": 8.0,
+            "median_step": 0.0026,
+            "runs": [
+              [
+                202,
+                211
+              ],
+              [
+                318,
+                326
+              ],
+              [
+                437,
+                445
+              ]
+            ],
+            "max_z": 10.32
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_015",
+            "k": 8.0,
+            "median_step": 0.00462,
+            "runs": [
+              [
+                424,
+                425
+              ]
+            ],
+            "max_z": 8.78
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_017",
+            "k": 8.0,
+            "median_step": 0.00418,
+            "runs": [
+              [
+                365,
+                366
+              ]
+            ],
+            "max_z": 8.1
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_024",
+            "k": 8.0,
+            "median_step": 0.00565,
+            "runs": [
+              [
+                173,
+                175
+              ]
+            ],
+            "max_z": 8.33
+          }
+        ]
+      },
+      "n_findings": {
+        "marker_dropout": 4,
+        "marker_jump": 15
+      },
+      "rule_intervals": {
+        "marker_dropout": {
+          "n_intervals": 3,
+          "total_frames": 106,
+          "coverage": 0.2356,
+          "intervals": [
+            [
+              0,
+              47
+            ],
+            [
+              343,
+              355
+            ],
+            [
+              403,
+              450
+            ]
+          ]
+        },
+        "marker_jump": {
+          "n_intervals": 15,
+          "total_frames": 173,
+          "coverage": 0.3844,
+          "intervals": [
+            [
+              20,
+              21
+            ],
+            [
+              43,
+              44
+            ],
+            [
+              54,
+              68
+            ],
+            [
+              110,
+              135
+            ],
+            [
+              153,
+              155
+            ],
+            [
+              167,
+              168
+            ],
+            [
+              173,
+              175
+            ],
+            [
+              191,
+              193
+            ],
+            [
+              197,
+              222
+            ],
+            [
+              225,
+              227
+            ],
+            [
+              241,
+              269
+            ],
+            [
+              310,
+              338
+            ],
+            [
+              360,
+              389
+            ],
+            [
+              424,
+              425
+            ],
+            [
+              434,
+              446
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "file": "data\\external\\c3d_csv\\Eb015pr.csv",
+      "kind": "fzmotion_points",
+      "n_frames": 450,
+      "n_markers": 26,
+      "structural_issues": [],
+      "findings": {
+        "marker_dropout": [
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_003",
+            "ratio": 0.0667,
+            "n_nan": 30,
+            "longest_run": 25,
+            "runs": [
+              [
+                0,
+                25
+              ],
+              [
+                445,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_018",
+            "ratio": 0.0911,
+            "n_nan": 41,
+            "longest_run": 41,
+            "runs": [
+              [
+                0,
+                41
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_023",
+            "ratio": 0.1311,
+            "n_nan": 59,
+            "longest_run": 47,
+            "runs": [
+              [
+                343,
+                355
+              ],
+              [
+                403,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_024",
+            "ratio": 0.1044,
+            "n_nan": 47,
+            "longest_run": 47,
+            "runs": [
+              [
+                0,
+                47
+              ]
+            ]
+          }
+        ],
+        "marker_jump": [
+          {
+            "rule": "marker_jump",
+            "marker": "marker_000",
+            "k": 8.0,
+            "median_step": 0.00106,
+            "runs": [
+              [
+                112,
+                135
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                335,
+                336
+              ],
+              [
+                365,
+                389
+              ]
+            ],
+            "max_z": 57.66
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_001",
+            "k": 8.0,
+            "median_step": 0.00123,
+            "runs": [
+              [
+                111,
+                134
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                360,
+                361
+              ],
+              [
+                363,
+                389
+              ]
+            ],
+            "max_z": 43.38
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_002",
+            "k": 8.0,
+            "median_step": 0.00159,
+            "runs": [
+              [
+                112,
+                133
+              ],
+              [
+                191,
+                193
+              ],
+              [
+                201,
+                202
+              ],
+              [
+                209,
+                210
+              ],
+              [
+                221,
+                222
+              ],
+              [
+                241,
+                242
+              ],
+              [
+                244,
+                245
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                364,
+                388
+              ]
+            ],
+            "max_z": 31.7
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_003",
+            "k": 8.0,
+            "median_step": 0.00191,
+            "runs": [
+              [
+                54,
+                65
+              ],
+              [
+                66,
+                67
+              ],
+              [
+                198,
+                218
+              ],
+              [
+                219,
+                220
+              ],
+              [
+                225,
+                226
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                445
+              ]
+            ],
+            "max_z": 23.21
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_004",
+            "k": 8.0,
+            "median_step": 0.00177,
+            "runs": [
+              [
+                54,
+                68
+              ],
+              [
+                198,
+                220
+              ],
+              [
+                312,
+                338
+              ],
+              [
+                434,
+                444
+              ]
+            ],
+            "max_z": 24.0
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_005",
+            "k": 8.0,
+            "median_step": 0.00196,
+            "runs": [
+              [
+                20,
+                21
+              ],
+              [
+                43,
+                44
+              ],
+              [
+                54,
+                67
+              ],
+              [
+                197,
+                218
+              ],
+              [
+                226,
+                227
+              ],
+              [
+                310,
+                312
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                446
+              ]
+            ],
+            "max_z": 35.55
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_006",
+            "k": 8.0,
+            "median_step": 0.0029,
+            "runs": [
+              [
+                111,
+                117
+              ],
+              [
+                153,
+                155
+              ],
+              [
+                167,
+                168
+              ],
+              [
+                245,
+                256
+              ],
+              [
+                363,
+                378
+              ]
+            ],
+            "max_z": 34.92
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_007",
+            "k": 8.0,
+            "median_step": 0.00262,
+            "runs": [
+              [
+                111,
+                125
+              ],
+              [
+                245,
+                263
+              ],
+              [
+                363,
+                383
+              ]
+            ],
+            "max_z": 13.63
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_008",
+            "k": 8.0,
+            "median_step": 0.00251,
+            "runs": [
+              [
+                111,
+                127
+              ],
+              [
+                243,
+                266
+              ],
+              [
+                363,
+                385
+              ]
+            ],
+            "max_z": 12.88
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_009",
+            "k": 8.0,
+            "median_step": 0.00203,
+            "runs": [
+              [
+                110,
+                130
+              ],
+              [
+                245,
+                268
+              ],
+              [
+                363,
+                387
+              ]
+            ],
+            "max_z": 20.59
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_012",
+            "k": 8.0,
+            "median_step": 0.0028,
+            "runs": [
+              [
+                202,
+                210
+              ],
+              [
+                317,
+                322
+              ],
+              [
+                323,
+                324
+              ],
+              [
+                333,
+                334
+              ],
+              [
+                438,
+                445
+              ]
+            ],
+            "max_z": 9.71
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_013",
+            "k": 8.0,
+            "median_step": 0.0026,
+            "runs": [
+              [
+                202,
+                211
+              ],
+              [
+                318,
+                326
+              ],
+              [
+                437,
+                445
+              ]
+            ],
+            "max_z": 10.32
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_015",
+            "k": 8.0,
+            "median_step": 0.00462,
+            "runs": [
+              [
+                424,
+                425
+              ]
+            ],
+            "max_z": 8.78
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_017",
+            "k": 8.0,
+            "median_step": 0.00418,
+            "runs": [
+              [
+                365,
+                366
+              ]
+            ],
+            "max_z": 8.1
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_024",
+            "k": 8.0,
+            "median_step": 0.00565,
+            "runs": [
+              [
+                173,
+                175
+              ]
+            ],
+            "max_z": 8.33
+          }
+        ]
+      },
+      "n_findings": {
+        "marker_dropout": 4,
+        "marker_jump": 15
+      },
+      "rule_intervals": {
+        "marker_dropout": {
+          "n_intervals": 3,
+          "total_frames": 106,
+          "coverage": 0.2356,
+          "intervals": [
+            [
+              0,
+              47
+            ],
+            [
+              343,
+              355
+            ],
+            [
+              403,
+              450
+            ]
+          ]
+        },
+        "marker_jump": {
+          "n_intervals": 15,
+          "total_frames": 173,
+          "coverage": 0.3844,
+          "intervals": [
+            [
+              20,
+              21
+            ],
+            [
+              43,
+              44
+            ],
+            [
+              54,
+              68
+            ],
+            [
+              110,
+              135
+            ],
+            [
+              153,
+              155
+            ],
+            [
+              167,
+              168
+            ],
+            [
+              173,
+              175
+            ],
+            [
+              191,
+              193
+            ],
+            [
+              197,
+              222
+            ],
+            [
+              225,
+              227
+            ],
+            [
+              241,
+              269
+            ],
+            [
+              310,
+              338
+            ],
+            [
+              360,
+              389
+            ],
+            [
+              424,
+              425
+            ],
+            [
+              434,
+              446
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "file": "data\\external\\c3d_csv\\Eb015si.csv",
+      "kind": "fzmotion_points",
+      "n_frames": 450,
+      "n_markers": 26,
+      "structural_issues": [],
+      "findings": {
+        "marker_dropout": [
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_003",
+            "ratio": 0.0667,
+            "n_nan": 30,
+            "longest_run": 25,
+            "runs": [
+              [
+                0,
+                25
+              ],
+              [
+                445,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_018",
+            "ratio": 0.0911,
+            "n_nan": 41,
+            "longest_run": 41,
+            "runs": [
+              [
+                0,
+                41
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_023",
+            "ratio": 0.1311,
+            "n_nan": 59,
+            "longest_run": 47,
+            "runs": [
+              [
+                343,
+                355
+              ],
+              [
+                403,
+                450
+              ]
+            ]
+          },
+          {
+            "rule": "marker_dropout",
+            "marker": "marker_024",
+            "ratio": 0.1044,
+            "n_nan": 47,
+            "longest_run": 47,
+            "runs": [
+              [
+                0,
+                47
+              ]
+            ]
+          }
+        ],
+        "marker_jump": [
+          {
+            "rule": "marker_jump",
+            "marker": "marker_000",
+            "k": 8.0,
+            "median_step": 0.00106,
+            "runs": [
+              [
+                112,
+                135
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                335,
+                336
+              ],
+              [
+                365,
+                389
+              ]
+            ],
+            "max_z": 57.66
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_001",
+            "k": 8.0,
+            "median_step": 0.00123,
+            "runs": [
+              [
+                111,
+                134
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                360,
+                361
+              ],
+              [
+                363,
+                389
+              ]
+            ],
+            "max_z": 43.38
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_002",
+            "k": 8.0,
+            "median_step": 0.00159,
+            "runs": [
+              [
+                112,
+                133
+              ],
+              [
+                191,
+                193
+              ],
+              [
+                201,
+                202
+              ],
+              [
+                209,
+                210
+              ],
+              [
+                221,
+                222
+              ],
+              [
+                241,
+                242
+              ],
+              [
+                244,
+                245
+              ],
+              [
+                246,
+                269
+              ],
+              [
+                364,
+                388
+              ]
+            ],
+            "max_z": 31.7
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_003",
+            "k": 8.0,
+            "median_step": 0.00191,
+            "runs": [
+              [
+                54,
+                65
+              ],
+              [
+                66,
+                67
+              ],
+              [
+                198,
+                218
+              ],
+              [
+                219,
+                220
+              ],
+              [
+                225,
+                226
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                445
+              ]
+            ],
+            "max_z": 23.21
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_004",
+            "k": 8.0,
+            "median_step": 0.00177,
+            "runs": [
+              [
+                54,
+                68
+              ],
+              [
+                198,
+                220
+              ],
+              [
+                312,
+                338
+              ],
+              [
+                434,
+                444
+              ]
+            ],
+            "max_z": 24.0
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_005",
+            "k": 8.0,
+            "median_step": 0.00196,
+            "runs": [
+              [
+                20,
+                21
+              ],
+              [
+                43,
+                44
+              ],
+              [
+                54,
+                67
+              ],
+              [
+                197,
+                218
+              ],
+              [
+                226,
+                227
+              ],
+              [
+                310,
+                312
+              ],
+              [
+                313,
+                338
+              ],
+              [
+                434,
+                446
+              ]
+            ],
+            "max_z": 35.55
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_006",
+            "k": 8.0,
+            "median_step": 0.0029,
+            "runs": [
+              [
+                111,
+                117
+              ],
+              [
+                153,
+                155
+              ],
+              [
+                167,
+                168
+              ],
+              [
+                245,
+                256
+              ],
+              [
+                363,
+                378
+              ]
+            ],
+            "max_z": 34.92
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_007",
+            "k": 8.0,
+            "median_step": 0.00262,
+            "runs": [
+              [
+                111,
+                125
+              ],
+              [
+                245,
+                263
+              ],
+              [
+                363,
+                383
+              ]
+            ],
+            "max_z": 13.63
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_008",
+            "k": 8.0,
+            "median_step": 0.00251,
+            "runs": [
+              [
+                111,
+                127
+              ],
+              [
+                243,
+                266
+              ],
+              [
+                363,
+                385
+              ]
+            ],
+            "max_z": 12.88
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_009",
+            "k": 8.0,
+            "median_step": 0.00203,
+            "runs": [
+              [
+                110,
+                130
+              ],
+              [
+                245,
+                268
+              ],
+              [
+                363,
+                387
+              ]
+            ],
+            "max_z": 20.59
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_012",
+            "k": 8.0,
+            "median_step": 0.0028,
+            "runs": [
+              [
+                202,
+                210
+              ],
+              [
+                317,
+                322
+              ],
+              [
+                323,
+                324
+              ],
+              [
+                333,
+                334
+              ],
+              [
+                438,
+                445
+              ]
+            ],
+            "max_z": 9.71
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_013",
+            "k": 8.0,
+            "median_step": 0.0026,
+            "runs": [
+              [
+                202,
+                211
+              ],
+              [
+                318,
+                326
+              ],
+              [
+                437,
+                445
+              ]
+            ],
+            "max_z": 10.32
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_015",
+            "k": 8.0,
+            "median_step": 0.00462,
+            "runs": [
+              [
+                424,
+                425
+              ]
+            ],
+            "max_z": 8.78
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_017",
+            "k": 8.0,
+            "median_step": 0.00418,
+            "runs": [
+              [
+                365,
+                366
+              ]
+            ],
+            "max_z": 8.1
+          },
+          {
+            "rule": "marker_jump",
+            "marker": "marker_024",
+            "k": 8.0,
+            "median_step": 0.00565,
+            "runs": [
+              [
+                173,
+                175
+              ]
+            ],
+            "max_z": 8.33
+          }
+        ]
+      },
+      "n_findings": {
+        "marker_dropout": 4,
+        "marker_jump": 15
+      },
+      "rule_intervals": {
+        "marker_dropout": {
+          "n_intervals": 3,
+          "total_frames": 106,
+          "coverage": 0.2356,
+          "intervals": [
+            [
+              0,
+              47
+            ],
+            [
+              343,
+              355
+            ],
+            [
+              403,
+              450
+            ]
+          ]
+        },
+        "marker_jump": {
+          "n_intervals": 15,
+          "total_frames": 173,
+          "coverage": 0.3844,
+          "intervals": [
+            [
+              20,
+              21
+            ],
+            [
+              43,
+              44
+            ],
+            [
+              54,
+              68
+            ],
+            [
+              110,
+              135
+            ],
+            [
+              153,
+              155
+            ],
+            [
+              167,
+              168
+            ],
+            [
+              173,
+              175
+            ],
+            [
+              191,
+              193
+            ],
+            [
+              197,
+              222
+            ],
+            [
+              225,
+              227
+            ],
+            [
+              241,
+              269
+            ],
+            [
+              310,
+              338
+            ],
+            [
+              360,
+              389
+            ],
+            [
+              424,
+              425
+            ],
+            [
+              434,
+              446
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "skipped": []
+}
