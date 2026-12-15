@@ -62,3 +62,5 @@ README_updated.md
 reports/*.pdf
 docs/_paper_print.html
 reports/build_paper_pdf.py
+# MuJoCo 运行日志（每次 headless 调用都会重写）
+MUJOCO_LOG.TXT
