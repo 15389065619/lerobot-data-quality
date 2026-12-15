@@ -37,6 +37,9 @@ c3d = ["c3d>=0.4"]               # 仅 C3D → marker 长表转换（verticals.g
 catalog = ["duckdb>=1.1"]        # 仅 SQL 只读 catalog（pipeline.catalog）需要；
                                  # 把 review_queue / 报告 / ledger 原地注册成视图，零 ETL。
                                  # 安装：pip install lerobot-data-quality[catalog]
+mujoco = ["mujoco>=3.2"]         # 仅 tools/mujoco_check_urdf.py 需要：URDF 限位复核
+                                 # 与 MotionDecode 轨迹回放；不装不影响质检链路。
+                                 # 安装：pip install lerobot-data-quality[mujoco]
 
 [project.urls]
 Homepage = "https://github.com/15389065619/lerobot-data-quality"

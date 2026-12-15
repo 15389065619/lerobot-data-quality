@@ -175,6 +175,7 @@ lerobot-data-quality-catalog --outputs outputs --sql \
 | 回流接入 | `python -m pipeline.ingest --inbox ./inbox --work ./ingest_work`：一批一目录，内容指纹幂等，accepted / needs_review / rejected / failed 状态机，坏批不阻断 |
 | 数据飞轮 | 批次可带 `flywheel.json`（轮次 / 策略版本 / 采集模式 / 被纠正对象），每轮产出 `flywheel_report.json`，卡片与版本快照可绑定轮次 |
 | 元数据 SQL 检索 | `lerobot-data-quality-catalog`：DuckDB 只读视图（`pip install lerobot-data-quality[catalog]`），跨运行 join 复核队列 / 报告 / ledger / 帧表，零 ETL |
+| MuJoCo 复核 | `tools/mujoco_check_urdf.py`：URDF 编译后核对 29 关节限位与 `config/g1_29dof_limits.json` 是否一致，再按 URDF 运动学回放 MotionDecode 轨迹，给出脚底高度、穿透、接触占比、接触期滑移与腾空占比（`pip install lerobot-data-quality[mujoco]`） |
 
 ## 常用命令
 
