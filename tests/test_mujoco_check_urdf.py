@@ -27,8 +27,10 @@ from tools.mujoco_check_urdf import (   # noqa: E402
     check_limits,
     compile_model,
     load_limits,
+    print_sweep_table,
     replay,
     rpy_to_quat,
+    _quantile,
 )
 from verticals.gait_unit.motion import MotionClip   # noqa: E402
 
@@ -114,3 +116,30 @@ def test_rpy_to_quat_conventions():
     w, x, y, z = rpy_to_quat(0, 0, math.pi / 2)
     assert np.allclose([w, z], [math.cos(math.pi / 4), math.sin(math.pi / 4)])
     assert abs(x) < 1e-12 and abs(y) < 1e-12
+
+def test_quantile_skips_missing():
+    assert _quantile([None, 0.1, 0.3], 50) == 0.2
+    assert _quantile([], 50) is None
+    assert _quantile([None], 50) is None
+
+
+def test_sweep_table_renders_missing_as_dash(capsys):
+    res = {
+        "overall": {"clips": 2, "frames": 300, "pen_rel_p50": 0.001, "pen_rel_max": 0.004,
+                    "contact_p50": 0.8, "slip_p50": 0.01, "slip_c50": 0.05,
+                    "slip_c95": 0.2, "slip_max": 0.6, "flight_p50": 0.02},
+        "categories": {
+            "1.1 基础动作": {"clips": 1, "frames": 100, "pen_rel_p50": 0.001,
+                             "pen_rel_max": 0.004, "contact_p50": 0.8, "slip_p50": 0.01,
+                             "slip_c50": 0.05, "slip_c95": 0.2, "slip_max": 0.6,
+                             "flight_p50": 0.02},
+            "空类别": {"clips": 1, "frames": 200, "pen_rel_p50": None, "pen_rel_max": None,
+                       "contact_p50": None, "slip_p50": None, "slip_c50": None,
+                       "slip_c95": None, "slip_max": None, "flight_p50": None},
+        },
+    }
+    print_sweep_table(res)
+    out = capsys.readouterr().out
+    assert "| 合计 |" in out
+    assert "| 1.1 基础动作 | 1 | 100 | 1.0 / 4.0 | 80.0% | 0.010 |" in out
+    assert "空类别" in out and "—" in out
