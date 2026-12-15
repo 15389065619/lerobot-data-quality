@@ -320,11 +320,142 @@ def replay(model, qpos_addr: dict[str, int], feet: dict[str, int], clip,
     }
 
 
+def _clip_metrics(clip, model, qpos_addr, feet, sole_offset: float, contact_thresh: float) -> dict:
+    """单条轨迹的汇总指标（只留标量，便于汇总与进程间传递）。"""
+    rep = replay(model, qpos_addr, feet, clip, sole_offset, contact_thresh)
+    return {
+        "frames": rep["frames"],
+        "penetration_rel": rep["penetration_rel"],
+        "penetration_abs": rep["penetration_abs"],
+        "ground_ref_z": rep["ground_ref_z"],
+        "contact_left": rep["contact_ratio"][FEET[0]],
+        "contact_right": rep["contact_ratio"][FEET[1]],
+        "slip_p50": rep["slip_all"].get("median"),
+        "slip_p95": rep["slip_all"].get("p95"),
+        "slip_max": rep["slip_all"].get("max"),
+        "flight_ratio": rep["flight_ratio"],
+    }
+
+
+_WORKER: dict = {}
+
+
+def _init_worker(urdf: str, sole_offset: float, contact_thresh: float) -> None:
+    _WORKER.update(model, qpos_addr, feet)  if False else None
+    model, qpos_addr, _, feet, _ = compile_model(Path(urdf))
+    _WORKER.update({"model": model, "qpos_addr": qpos_addr, "feet": feet,
+                    "sole_offset": sole_offset, "contact_thresh": contact_thresh})
+
+
+def _worker_one(path: str) -> dict:
+    from verticals.gait_unit.adapters.motiondecode import load_motiondecode_csv
+
+    try:
+        clip = load_motiondecode_csv(path)
+        m = _clip_metrics(clip, _WORKER["model"], _WORKER["qpos_addr"], _WORKER["feet"],
+                          _WORKER["sole_offset"], _WORKER["contact_thresh"])
+        return {"path": path, "ok": True, **m}
+    except Exception as exc:                      # 单条坏文件不拖垮整轮扫描
+        return {"path": path, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def _quantile(values: list[float], q: float) -> float | None:
+    vals = [v for v in values if v is not None and np.isfinite(v)]
+    if not vals:
+        return None
+    return round(float(np.percentile(vals, q)), 4)
+
+
+def sweep(root: Path, urdf: Path, sole_offset: float, contact_thresh: float,
+          workers: int) -> dict:
+    """扫一个目录下所有 MotionDecode CSV，按顶层类别汇总。"""
+    import concurrent.futures as cf
+
+    files = sorted(str(p) for p in root.rglob("*.csv"))
+    if not files:
+        raise FileNotFoundError(f"{root} 下没有 CSV")
+    print(f"待回放 {len(files)} 条轨迹，{workers} 个进程", flush=True)
+
+    rows: list[dict] = []
+    with cf.ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
+                                initargs=(str(urdf), sole_offset, contact_thresh)) as pool:
+        for i, res in enumerate(pool.map(_worker_one, files), 1):
+            res["category"] = Path(res["path"]).relative_to(root).parts[0]
+            rows.append(res)
+            if i % 25 == 0 or i == len(files):
+                print(f"  {i}/{len(files)}", flush=True)
+
+    ok = [r for r in rows if r["ok"]]
+    bad = [r for r in rows if not r["ok"]]
+    groups: dict[str, list[dict]] = {}
+    for r in ok:
+        groups.setdefault(r["category"], []).append(r)
+
+    def summarize(items: list[dict]) -> dict:
+        return {
+            "clips": len(items),
+            "frames": int(sum(r["frames"] for r in items)),
+            "pen_rel_p50": _quantile([r["penetration_rel"] for r in items], 50),
+            "pen_rel_max": _quantile([r["penetration_rel"] for r in items], 100),
+            "contact_p50": _quantile([(r["contact_left"] + r["contact_right"]) / 2 for r in items], 50),
+            "slip_p50": _quantile([r["slip_p50"] for r in items], 50),
+            "slip_c50": _quantile([r["slip_p95"] for r in items], 50),
+            "slip_c95": _quantile([r["slip_p95"] for r in items], 95),
+            "slip_max": _quantile([r["slip_max"] for r in items], 100),
+            "flight_p50": _quantile([r["flight_ratio"] for r in items], 50),
+        }
+
+    return {
+        "root": str(root),
+        "n_files": len(files),
+        "n_ok": len(ok),
+        "n_failed": len(bad),
+        "failures": [{"path": r["path"], "error": r["error"]} for r in bad],
+        "overall": summarize(ok),
+        "categories": {k: summarize(v) for k, v in sorted(groups.items())},
+        "clips": ok,
+    }
+
+
+def print_sweep_table(res: dict) -> None:
+    """按类别打印 markdown 表（穿透单位 mm，滑移 m/s）。"""
+
+    def fmt(v, nd=3, unit=""):
+        return "—" if v is None else f"{v:.{nd}f}{unit}"
+
+    def pct(v):
+        return "—" if v is None else f"{v:.1%}"
+
+    def mm(v):
+        return "—" if v is None else f"{v * 1000:.1f}"
+
+    header = ("| 类别 | 片段 | 帧 | 相对穿透 p50 / max (mm) | 接触占比 p50 | 滑移中位 p50 (m/s) "
+              "| 片段滑移 p95 中位 / p95 (m/s) | 单片段滑移最大 (m/s) | 腾空 p50 |")
+    print()
+    print(header)
+    print("|---|---:|---:|---|---:|---:|---|---:|---:|")
+
+    def line(name: str, s: dict) -> str:
+        return (f"| {name} | {s['clips']} | {s['frames']} "
+                f"| {mm(s['pen_rel_p50'])} / {mm(s['pen_rel_max'])} "
+                f"| {pct(s['contact_p50'])} "
+                f"| {fmt(s['slip_p50'])} "
+                f"| {fmt(s['slip_c50'])} / {fmt(s['slip_c95'])} "
+                f"| {fmt(s['slip_max'])} "
+                f"| {pct(s['flight_p50'])} |")
+
+    for name, s in res["categories"].items():
+        print(line(name, s))
+    print(line("合计", res["overall"]))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="MuJoCo 复核 G1 限位表并回放 MotionDecode 轨迹")
     ap.add_argument("--urdf", default=str(DEFAULT_URDF))
     ap.add_argument("--limits", default=str(DEFAULT_LIMITS))
     ap.add_argument("--motion", help="MotionDecode 宽表 CSV（120 fps）")
+    ap.add_argument("--sweep", help="递归回放一个目录下所有 CSV，按顶层目录分类汇总")
+    ap.add_argument("--workers", type=int, default=1, help="--sweep 的进程数")
     ap.add_argument("--fps", type=float, default=None, help="覆盖数据里的帧率")
     ap.add_argument("--sole-offset", type=float, default=DEFAULT_SOLE_OFFSET,
                     help="踝关节原点到脚底的距离（米），默认 0.035")
@@ -345,6 +476,20 @@ def main(argv: list[str] | None = None) -> int:
     if not urdf.is_file():
         print(f"URDF 不存在: {urdf}", file=sys.stderr)
         return 2
+
+    if args.sweep:
+        res = sweep(Path(args.sweep), urdf, args.sole_offset, args.contact_thresh,
+                    max(1, args.workers))
+        print(f"成功 {res['n_ok']} / 失败 {res['n_failed']}")
+        for f in res["failures"][:5]:
+            print(f"  [失败] {Path(f['path']).name}: {f['error']}")
+        print_sweep_table(res)
+        if args.json:
+            Path(args.json).write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str),
+                                       encoding="utf-8")
+            print(f"结果 -> {args.json}")
+        return 0 if not res["n_failed"] else 1
+
     model, qpos_addr, joint_range, feet, _ = compile_model(urdf)
     limits = load_limits(limits_path)
 
