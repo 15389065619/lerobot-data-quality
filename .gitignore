@@ -49,8 +49,6 @@ Thumbs.db
 !/docs/ARCHITECTURE.md
 !/docs/COMPARISON.md
 !/docs/EVAL.md
-!/docs/FLYWHEEL.md
-!/docs/START_HERE.md
 !/docs/POSTMORTEM.md
 !/docs/RUN_OMX_SENTRY_1.md
 
@@ -63,3 +61,4 @@ README_updated.md
 # 论文 PDF 与其中间 HTML：本地归档，可随时用 reports/build_paper_pdf.py 重新生成
 reports/*.pdf
 docs/_paper_print.html
+reports/build_paper_pdf.py
