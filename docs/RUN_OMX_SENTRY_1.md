@@ -1,6 +1,6 @@
 # 真实数据集端到端实操记录：omx_sentry_1
 
-> 目的：用一份**真实下载的 LeRobot v3 数据集**完整走一遍「导入 → 质检 → 人工裁决 → 清洗 → 验证 → 训练闸门」，
+> 目的：用一份真实下载的 LeRobot v3 数据集完整走一遍「导入 → 质检 → 人工裁决 → 清洗 → 验证 → 训练闸门」，
 > 留下可复现的命令、真实数字和判读依据。
 > 环境：Windows + PowerShell 5，项目根目录 `G:\Lerobot`，无需 lerobot 库（流水线自身零重依赖）。
 
@@ -18,11 +18,11 @@
 | 集长 | 142 / 148 / 148 / 147 / 147 / 148 / 127 帧 |
 | 任务描述 | `{0: ''}` —— **空字符串** |
 
-**最终结论**：
+最终结论：
 
-- 结构层（账本、录像、索引）**零问题**；
-- 内容层 **7/7 集全部告警**（`state_jump` / `action_jump` / `missing_task`）；
-- 人工复核裁决 **全部 keep**，自动处置 **drop = 0**；
+- 结构层（账本、录像、索引）零问题；
+- 内容层 7/7 集全部告警（`state_jump` / `action_jump` / `missing_task`）；
+- 人工复核裁决全部 keep，自动处置 drop = 0；
 - 清洗产物 `noop-copy`，逐帧内容与源数据完全一致；
 - 清洗产物再预检通过（退出码 0）。
 
@@ -51,8 +51,8 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 --output_dir
 ### 1.1 三个必须看懂的字段
 
 - `dataset_from_index` / `dataset_to_index`：v3 所有集共用一个 parquet，靠**全局行号**切分，区间为半开 `[from, to)`。
-  - 设计取舍：文件数大幅减少，代价是**索引表错 = 整个数据集不可信**。这就是所有 `frame_mismatch` / `video_span_mismatch` 规则的来源。
-- `videos/<camera>/from_timestamp` / `to_timestamp`：账本与录像的**唯一绑定**。第 0 集对应视频 0.000–4.733 s。
+  - 设计取舍：文件数大幅减少，代价是索引表错 = 整个数据集不可信。这就是所有 `frame_mismatch` / `video_span_mismatch` 规则的来源。
+- `videos/<camera>/from_timestamp` / `to_timestamp`：账本与录像的唯一绑定。第 0 集对应视频 0.000–4.733 s。
 - `timestamp`：30 fps → 每帧 0.0333 s，`timestamp_step_deviation` 检查其稳定性。
 
 ### 1.2 首次观察（尚未构成结论）
@@ -112,8 +112,8 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 
 注意两件事：
 
-1. **`valid_episodes = 0` 不代表删数据**——处置是 `review`（人工复核），`remaining_frames` 仍是 1007。
-2. **`health_level = severe` 与 `drop = 0` 并存**：health 反映**告警密度**，disposition 反映**可用性**。两项必须分开看。
+1. `valid_episodes = 0` 不代表删数据：处置是 `review`（人工复核），`remaining_frames` 仍是 1007。
+2. `health_level = severe` 与 `drop = 0` 并存：health 反映告警密度，disposition 反映可用性。两项必须分开看。
 
 ### 2.4 阈值不是拍脑袋：逐维自适应
 
@@ -129,7 +129,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 | state 非零变化中位数 | 0.0977 | 0.3419 | 0.2930 | 0.0977 | 0.1465 | 0.9768 |
 | action 阈值 | 1.000 | 2.627 | 1.937 | 1.000 | 1.000 | 1.000 |
 
-含义：不是"超过 1 度就算异常"，而是"比该关节平时的变化大 3 倍才算异常"。各关节动态范围差异大（本数据 state 跨 -63°~55°），固定阈值必然误杀或漏检。
+含义：阈值取该关节平时变化幅度的 3 倍，不取固定的 1 度。各关节动态范围差异大（本数据 state 跨 -63°~55°），固定阈值必然误杀或漏检。
 
 ### 2.5 ep0 原始证据
 
@@ -146,7 +146,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 }
 ```
 
-复核时**直接跳到这些帧号**，不需要从头看视频。
+复核时直接跳到这些帧号，不需要从头看视频。
 
 ### 2.6 数据集级问题：stats 被卷绕脉冲污染
 
@@ -164,7 +164,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 
 记录值 std 是剔除尖峰后的 **3.2 倍**。若训练侧直接按记录值归一化，该维会把正常动作压得过小、把卷绕帧放得过大。
 
-**项目的处理是只报告不改**——改统计等于改数据语义，必须由人决定。
+项目的处理是只报告不改：改统计等于改数据语义，必须由人决定。
 
 ### 2.7 系统性提示（最重要的一条）
 
@@ -249,7 +249,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 - `SYSTEMIC_HIT_RATIO = 0.95`：单规则命中 ≥95% → 降级为复核；
 - `MASS_DROP_RATIO = 0.80` + `MASS_DROP_MIN_EPISODES = 10`：整体删除比例过高 → 全部降级复核。
 
-**ep6 未被直接删的原因**：`frame_count_abnormal` 属硬损坏码，但本次 severity 是 warning，命中第 2 步的 `severity == "error"` 守卫。代码注释写明理由：否则「`--frame_count min` 这类统计阈值会把合法短任务批量删掉」。
+ep6 未被直接删的原因：`frame_count_abnormal` 属硬损坏码，但本次 severity 是 warning，命中第 2 步的 `severity == "error"` 守卫。代码注释写明理由：否则「`--frame_count min` 这类统计阈值会把合法短任务批量删掉」。
 
 > 后续变更（2026-11-29）：`frame_count_abnormal(too_many)` 增加了**显式白名单改判**——若 meta 多段且段长与物理 `frame_index` 回退点逐段吻合，policy 改判为 `repair(split)`；段数 >10、最长/最短段比 >5、或全部段含局部缺陷证据时转整集 `review`。本次记录仍是当时的真实行为，未回改。
 
@@ -261,7 +261,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 2. `episode_index_map` 提供重编号映射（本次为恒等映射）；
 3. `stats.json` 与 `info.json` 与产物保持一致。
 
-**这是刻意的边界**：stats 重算后 `action.std[4]` 从 3.4699 → 3.4698，几乎不变——说明**重算 ≠ 修污染**，脉冲帧仍在，统计如实反映。
+这是刻意的边界：stats 重算后 `action.std[4]` 从 3.4699 → 3.4698，几乎不变，说明重算不等于修污染，脉冲帧仍在，统计如实反映。
 
 ---
 
@@ -287,7 +287,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 }
 ```
 
-**反事实**：若将 ep6 标为 `drop`，产物应为 6 集 / 880 帧，`removed_episode_indices=[6]`，报告可追溯、可回滚。
+反事实：若将 ep6 标为 `drop`，产物应为 6 集 / 880 帧，`removed_episode_indices=[6]`，报告可追溯、可回滚。
 
 ---
 
@@ -305,7 +305,7 @@ python main.py --dataset_path g:\Lerobot\data\external\omx_sentry_1 `
 
 ### 5.2 一个反直觉的观察
 
-ep0 的 6 条关节曲线在图上**完全光滑、没有可见尖刺**，但规则报了 20 次 `state_jump`、最大 2.69°。
+ep0 的 6 条关节曲线在图上完全光滑、没有可见尖刺，但规则报了 20 次 `state_jump`、最大 2.69°。
 
 计算一下就明白：
 
@@ -337,7 +337,7 @@ except DirtyDatasetError as exc:
 
 要点：
 
-- `strict=True` 只拦 `drop`（NaN、空白视频、文件缺失等硬损坏），**不拦 warning**；否则本数据（7/7 告警）将永远无法训练；
+- `strict=True` 只拦 `drop`（NaN、空白视频、文件缺失等硬损坏），不拦 warning；否则本数据（7/7 告警）将永远无法训练；
 - 抛异常而非返回 `False`：返回值极易被 `if not ok: pass` 忽略；
 - 内部为**流式两遍扫描**，不驻留整表，大内存数据集同样可用。
 
@@ -363,7 +363,7 @@ except DirtyDatasetError as exc:
 | 异常率 100% | 系统性问题，禁止批量剔除 | `SYSTEMIC_HIT_RATIO` 生效 |
 | health=severe 但 keep=7 | 告警密度 ≠ 可用性 | 两套指标必须分开看 |
 
-**核心结论**：能修就修、能切就切、拿不准就隔离，删除是穷尽前四条之后的选择，且每次删除必须留痕可复盘。
+核心结论：能修就修、能切就切、拿不准就隔离，删除是穷尽前四条之后的选择，且每次删除必须留痕可复盘。
 
 ---
 

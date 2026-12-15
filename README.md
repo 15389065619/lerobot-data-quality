@@ -6,7 +6,7 @@
 ![Docker](https://img.shields.io/badge/docker-available-informational)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-面向机器人模仿学习的数据治理引擎。它不训练模型，只回答三个问题：这份数据能不能训、怎么修、修完值多少。
+面向机器人模仿学习的数据治理引擎。它不训练模型，回答三个问题：这份数据能不能训、怎么修、修完值多少。
 
 输入本地 LeRobot 数据集（v3.0 / v2.1 布局：parquet + mp4，可选点云），输出清洗后的数据集、逐 episode 报告与可复核队列。源数据严格只读，仓库不含训练代码。
 
@@ -16,7 +16,7 @@
 > 同时在 49 个真实数据集上验证报警密度梯度，并用跨源对照量化了 LAFAN1 校准带的适用边界。
 > 以下数字为 2026-12-06 按现行规则（滑动窗口 mad_jump）重跑的结果。
 
-**注入召回与精确率（LAFAN1，77 文件 × 5 trials = 385）**
+注入召回与精确率（LAFAN1，77 文件 × 5 trials = 385）
 
 | MAD k | precision | 误报数 | frame_drop | duplicate_stamp | joint_limit | drift |
 |---|---:|---:|---:|---:|---:|---:|
@@ -25,7 +25,7 @@
 | 10 | 1.000 | 0 | 95% (73/77) | 100% (107/107) | 41% (41/101) | 90% (90/100) |
 | 12 | 1.000 | 0 | 95% (73/77) | 100% (107/107) | 37% (37/101) | 90% (90/100) |
 
-**跨数据集对照（厂商重定向数据 vs LAFAN1 基线带，报警率单位：每千帧×通道）**
+跨数据集对照（厂商重定向数据 vs LAFAN1 基线带，报警率单位：每千帧×通道）
 
 | 数据集 | 类别 | k=6 | k=8 | k=10 | k=12 | LAFAN1 同类（k=6） | 判定 |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -42,10 +42,10 @@
 
 ## 核心能力
 
-- **核心引擎**：自适应阈值（median ± k·MAD）与四档处置 keep / repair / review / drop，能用修复解决的不删；`--streaming` 按 parquet 分片扫描、点云按 batch 流式处理，逐帧表不驻留内存；并发结论与串行逐位一致，`--incremental` 复用已算结论；`precheck()` 可接 CI
-- **可扩展**：`adapters/`（ROS Bag / FZMotion / MotionDecode）与 `verticals/gait_unit/`（光捕第二产线）同主线零依赖；适配器只把异构数据读成帧表，缺陷统一交下游规则裁决
-- **闭环评估**：Kaggle 上训 SmolVLA 做 A/B 对照，最小修复臂优于完整清洗臂（同 epoch −0.021，t=−5.45），多 seed 复验 −0.0199 ± 0.0023；窗口级 DiD（−0.046，t=−3.76）说明被 drop 的窗口仍携带可学习信号，处置政策据此改为 repair-not-drop
-- **规模权衡**：结构错位（多段 take、视频窗口漂移、时间轴/索引不一致）在小数据集上默认 repair 以保住多样性；总帧数超过 `defaults.scale_policy` 阈值（默认 100 万帧）时改判 drop，因为重编码的算力开销与 PTS 偏移风险随规模放大
+- 核心引擎：自适应阈值（median ± k·MAD）与四档处置 keep / repair / review / drop，能用修复解决的不删；`--streaming` 按 parquet 分片扫描、点云按 batch 流式处理，逐帧表不驻留内存；并发结论与串行逐位一致，`--incremental` 复用已算结论；`precheck()` 可接 CI
+- 可扩展：`adapters/`（ROS Bag / FZMotion / MotionDecode）与 `verticals/gait_unit/`（光捕第二产线）同主线零依赖；适配器只把异构数据读成帧表，缺陷统一交下游规则裁决
+- 闭环评估：Kaggle 上训 SmolVLA 做 A/B 对照，最小修复臂优于完整清洗臂（同 epoch −0.021，t=−5.45），多 seed 复验 −0.0199 ± 0.0023；窗口级 DiD（−0.046，t=−3.76）说明被 drop 的窗口仍携带可学习信号，处置政策据此改为 repair-not-drop
+- 规模权衡：结构错位（多段 take、视频窗口漂移、时间轴/索引不一致）在小数据集上默认 repair 以保住多样性；总帧数超过 `defaults.scale_policy` 阈值（默认 100 万帧）时改判 drop，因为重编码的算力开销与 PTS 偏移风险随规模放大
 
 ![架构动图](docs/architecture.gif)
 
@@ -131,7 +131,7 @@ python benchmarks/bench_pointcloud.py --dataset data/gym_xarm_pointcloud --worke
 - [pipeline/shard.py](pipeline/shard.py) 定义 `ShardProcessor`（一批行进、一批结论出）与 `run_shards`：执行侧有两个 backend——主进程按 batch 流式读（内存有界）、进程池按 row group 并发。点云扫描的串行与并发共享同一份判据，语义由 [tests/test_shard.py](tests/test_shard.py) 固定；
 - 换 Ray Data `map_batches` 或跨机进程池只需另写一个 driver，业务算子不动。
 
-**清洗写盘路径**不走这条边界，但已按 parquet 分片并发：`hold-last-good` 只依赖同文件、同 episode 的上一好帧（原实现就是每文件重置状态），所以分片之间互相独立，结论与串行逐位一致；子进程只写 `.tmp`，原子替换统一由主进程完成（`tests/test_pointcloud.py::test_clean_workers_match_serial` 固定）。
+清洗写盘路径不走这条边界，但已按 parquet 分片并发：`hold-last-good` 只依赖同文件、同 episode 的上一好帧（原实现就是每文件重置状态），所以分片之间互相独立，结论与串行逐位一致；子进程只写 `.tmp`，原子替换统一由主进程完成（`tests/test_pointcloud.py::test_clean_workers_match_serial` 固定）。
 
 不上 Spark 是量过之后的取舍：
 
@@ -235,8 +235,8 @@ python -m verticals.gait_unit.report \
   --source data/external/<c3d目录>_csv --out reports/gait/marker_report.json
 ```
 
-- 转换只做格式搬运：C3D 未标记点（residual = −1）**保留为 NaN，不插值**——遮挡本身就是要查的缺陷，补点等于质检前先把脏洗掉
-- 输出 `timestamp,marker_id,x,y,z` 长表，marker 按 id 排序成 `marker_000…`；因此**空间规则跳过**（无足端语义），点级规则（`marker_dropout` / `marker_jump`）生效
+- 转换只做格式搬运：C3D 未标记点（residual = −1）保留为 NaN、不插值——遮挡本身就是要查的缺陷，补点等于质检前先把脏洗掉
+- 输出 `timestamp,marker_id,x,y,z` 长表，marker 按 id 排序成 `marker_000…`；因此空间规则跳过（无足端语义），点级规则（`marker_dropout` / `marker_jump`）生效
 - 转换时打印每文件缺失率：低于 1% 通常说明被 gap-fill 过，不满足「原始脏数据」；临床数据单 marker 缺失率常见 5–20%
 - 数据不进仓库：`data/` 已在 `.gitignore`，公开临床集多带许可限制
 

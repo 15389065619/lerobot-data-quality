@@ -68,7 +68,7 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 
 ### 2.2 behavior1k_task0042（14 GB，200 episode / 128 万帧 / 9 路相机）：编号空间错位导致的全量误判
 
-这是把一个**工具缺陷**当成**数据缺陷**的典型案例，也是本轮最重要的修复。
+这是把工具缺陷当成数据缺陷的典型案例，也是本轮最重要的修复。
 
 数据集来自官方仓库，`meta/episodes` 用全局 episode ID（420010, 420020, …, 步长 10，51 处缺口），而 `data/*.parquet` 里是 0..199，**两侧交集为 0**。定位全部落空后，逐 episode 检查把每一条都判成「视频帧数不一致 + 任务缺失」：
 
@@ -80,7 +80,7 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 | 处置建议 | 剔除 200 个 / **128 万帧** | 保留 195 / 复核 5 / 剔除 0 |
 | 健康度 | 严重 | 轻微 |
 
-**判定数据本身没坏**的三条独立证据（均 200/200 精确成立）：
+判定数据本身没坏的三条独立证据（均 200/200 精确成立）：
 
 1. `meta.length` == 数据实际行数（逐条相等，合计 1,279,960 帧）
 2. 视频时间窗帧数 == 数据行数（9 路相机取 RGB 三路核对）
@@ -101,7 +101,7 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 
 ### 2.3 本地 17 个数据集全量审计（v3.0 / v2.1 混合，共 4108 episode）
 
-把仓库里全部数据集跑一遍，目的不是看「能不能跑」，而是看**规则在真实分布上是否还成立**。
+把仓库里全部数据集跑一遍，看的是规则在真实分布上是否还成立。
 
 > 口径：`data/` 下原有 18 个数据集根目录，17 = 这 18 个减去 §2.4 单独交叉验证的 `chingmu_classical_dance`（18 ep）；合成 `demo_dataset`（36 ep）归 §1，不计入。4108 是这 17 个的**实测 episode 之和**，不是 info 声明求和——humanoid 声明 4885 实测 1418、gym_xarm_pc 声明 50 实测 5。用 `python tools/dataset_inventory.py` 可复算。加上 §2.5 两份外部集 = **19 个数据集 / 5855 episode**（4108 + 1693 + 54）。
 
@@ -141,7 +141,7 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 - ep6（`DP_Five_Position_Brush`）599 帧，比手填下限 600 少 1 帧（4.99 s）。这是业务硬约束的正常命中，不是 bug；若 5 s 只是名义下限，把 `frame_count.min` 降到 500 即可滤掉这类边界噪声。
 - ep11（`DP_Ground_Kick`）frame 1009 的 dim 8/9 同时跳 0.4685 / 0.3193（阈值 0.25，1.87×），但前序 Δ 是 0.12→0.19→0.24→0.28 的连续加速、之后停在高位平台，属于真实快速踢腿而非单帧尖峰，转人工复核（不剔除）是正确处置。放宽邻域判定会一并放过「加速后停住的持续型跳变」，故不改规则。
 
-反向漏报检查：ep1 有 16 处超阈值跳变，全部是 dim 3–6 的四元数 `q ↔ -q` 整体取反，已被 sign-flip 规则正确忽略，未发现真正的漏报。
+反向漏报检查：ep1 有 16 处超阈值跳变，全部是 dim 3–6 的四元数 `q ↔ -q` 整体取反，已被 sign-flip 规则正确忽略，未发现漏报。
 
 ### 2.5 外部公开数据集交叉验证（libero 1693 ep / dual-lidar-umi 54 ep）
 
@@ -165,13 +165,13 @@ python main.py --dataset_path data/gym_xarm_pointcloud --output_dir outputs_pc_f
 | M3 | 全场唯一的 drop：ep306 有 505 帧，超自适应上限 496 达 **1.8%**，直接判 error 剔除 | `frame_count` 的 MAD 上限算在**跨任务池化**分布上（median=140 mad=30）。全库最长的 6 集（505/466/458/457/455/450）**全部**属于 task 6「put both moka pots on the stove」；该任务 29 集、长度中位 401，是全局中位的 2.9 倍 → 最难的任务类别被当成了分布尾部 | 方向不对称本身是刻意设计（[rules.py:360-362](../pipeline/validator/rules.py)：过短降 warning 交人审、过长保持 error 剔除，注释里还专门点了 LIBERO）；但过长侧没有 `action_jump` 那种 <1.5× 边际降级。报告证据含 median/mad/bounds，**不含 task_index**，复核者看得见 1.8% 的边距、看不见它为什么长 |
 | M4 | dual-lidar 根本没有 `action` 列，但 20 条检查里只有 1 条被标成 skipped | [validator/\_\_init\_\_.py:308](../pipeline/validator/__init__.py) 的无 action 分支只塞了 `action_jump` 一个代理键；[reporter.py:152](../pipeline/reporter.py) 的 `status` 就是对 `skipped_checks` 做成员判断 → `nan_action`、`duplicate_episode` 显示 `enabled / 0 命中`，而这两个函数只在 action 分支内调用（:300、:306） | `checks` 数组 19 条 enabled + 1 条 skipped，逐条回看调用点才确认虚报的是这 2 条。`static_episode` 标 enabled 是**对的**，state 分支同样调用它（:288） |
 
-M1 和 M4 错在**危险的那一面**：不是把好的说成坏的，是把没跑过的检查报成「跑过且通过」。
+M1 和 M4 的错误方向更危险：把没跑过的检查报成「跑过且通过」。
 
 #### 没有被推翻的 3 条
 
-- **熔断成立。** missing_task 命中率 99.9%，但 `protected_by_systemic_guard = 0` 是正确的——该规则 severity 为 warning，处置本来就是 review，没有批量 drop 需要拦；报告另有「异常率 100% 偏高，属系统性问题」的告警。「不会一次删光你的数据」在 libero 上成立。
-- **源数据集只读成立。** 全流程跑完后源目录最新 mtime 仍等于下载完成时刻，早于流水线启动时间，0 个源文件被改写。
-- **无脏可洗时不硬造。** dual-lidar 走 `method=noop-copy`，仍产出结构完整的 54 集副本，`meta/stats.json` 重算 10 个特征。
+- 熔断成立。missing_task 命中率 99.9%，但 `protected_by_systemic_guard = 0` 是正确的——该规则 severity 为 warning，处置本来就是 review，没有批量 drop 需要拦；报告另有「异常率 100% 偏高，属系统性问题」的告警。「不会一次删光你的数据」在 libero 上成立。
+- 源数据集只读成立。全流程跑完后源目录最新 mtime 仍等于下载完成时刻，早于流水线启动时间，0 个源文件被改写。
+- 无脏可洗时不硬造。dual-lidar 走 `method=noop-copy`，仍产出结构完整的 54 集副本，`meta/stats.json` 重算 10 个特征。
 
 #### 清洗产物复检（第四行口径）
 
@@ -182,7 +182,7 @@ M1 和 M4 错在**危险的那一面**：不是把好的说成坏的，是把没
 | `lerobot/libero` | `ok=true`，`episodes=1692`、`frames=272960`、`episode_indices_contiguous=true` | **结构层全过**：ep306 剔除后编号连续、帧数与 `info.json` 逐位一致。**规则层被 M1 污染**：`rule_recheck = {keep 0, review 1692, drop 0}`，附带文案「1692 个 episode 有告警，建议跑完整流水线修复」——一份刚洗完、全量模式判 `review 0` 的数据集，被自己的复检判成「还需要再修」。复检走流式路径，所以 task 解析失败在这里第三次复现，而且这次打在**流水线自己的产物**上 |
 | `brandonyang/dual-lidar-umi-filtered` | `{}`（`method=noop-copy`，无脏可洗，不触发复检） | 54 集副本结构完整，`meta/stats.json` 重算 10 个特征 |
 
-这条是 M1 最有力的证据：它不再只是「换个模式结论不同」，而是**流水线的自检环节会对自己刚产出的干净数据集给出与全量模式相反的结论**。清洗本身没问题——问题在复检路径复用了那条坏掉的 task 解析。
+这条是 M1 最有力的证据：流水线的自检环节会对自己刚产出的干净数据集给出与全量模式相反的结论，不只是「换个模式结论不同」。清洗本身没问题——问题在复检路径复用了那条坏掉的 task 解析。
 
 #### 自适应阈值的一处边界（是代价，不是 bug）
 
@@ -269,7 +269,7 @@ python main.py --dataset_path data/hf_retest/tokyo_u_lsmo --output_dir outputs_h
 - 覆盖率 **73.73%**（branch=true；2026-11-13 那次 CI 运行 `Required test coverage of 64.0% reached. Total coverage: 73.73%`，门槛由 pyproject 的 `fail_under=64` 强制，只升不降）
   - 这个数需装 `requirements-dev.txt` 后跑 `python -m pytest tests -q --cov --cov-branch` 复算，或直接看 Actions 最新 CI 日志（CI 三个 Python 版本都装了 `rosbags`）。
 - GitHub Actions 在 **Python 3.10 / 3.11 / 3.12** 三个版本 × 干净 Linux 环境全部通过
-- 打包链路本地预演（2026-11-04）：`python -m build` 产出 wheel 181 KB + sdist 177 KB，`twine check` 双产物 PASSED；在全新 venv 中安装 wheel 后 5 个 console 脚本全部生成、`lerobot-data-quality --help` 退出码 0、`import lerobot_data_quality / pipeline / main` 正常。**OIDC 上传这一步需要 PyPI 侧配置好 Trusted Publisher 后由 CI 完成**，本地无法替代
+- 打包链路本地预演（2026-11-04）：`python -m build` 产出 wheel 181 KB + sdist 177 KB，`twine check` 双产物 PASSED；在全新 venv 中安装 wheel 后 5 个 console 脚本全部生成、`lerobot-data-quality --help` 退出码 0、`import lerobot_data_quality / pipeline / main` 正常。OIDC 上传这一步需要 PyPI 侧配置好 Trusted Publisher 后由 CI 完成，本地无法替代
 
 ## 6. 已知边界（如实说明）
 
@@ -281,8 +281,8 @@ python main.py --dataset_path data/hf_retest/tokyo_u_lsmo --output_dir outputs_h
 - 点云只做几何/颜色/时序质量，不做语义级检查（物体缺失、遮挡、标注错误）
 - 固定点数契约下，`drop` 帧用 hold-last-good 占位：能保证训练张量对齐，但占位帧不是真实观测，全部记录在 `pointcloud_cleaning_notes.json`
 - 离群半径/工作空间是**整数据集自适应**；多机器人、多场景混采的数据集建议在 config 里用 `workspace.mode=fixed` 明确包围盒
-- **不加载逐帧表的两条路径（`--streaming`、precheck）解析不了 task**：`meta/episodes` 没有 task 列的数据集（如 `lerobot/libero`）会被全量误报 `missing_task`，清洗后自检也走这条路。修好前这两条的结论不能当全量用——见 §2.5 M1
-- **`checks` 里标 `enabled` 不等于真的跑过**：无 `action` 列的数据集只把 `action_jump` 记进 `skipped_checks`，`nan_action` / `duplicate_episode` 会以「已跑且 0 命中」出现（§2.5 M4）
+- 不加载逐帧表的两条路径（`--streaming`、precheck）解析不了 task：`meta/episodes` 没有 task 列的数据集（如 `lerobot/libero`）会被全量误报 `missing_task`，清洗后自检也走这条路。修好前这两条的结论不能当全量用——见 §2.5 M1
+- `checks` 里标 `enabled` 不等于真的跑过：无 `action` 列的数据集只把 `action_jump` 记进 `skipped_checks`，`nan_action` / `duplicate_episode` 会以「已跑且 0 命中」出现（§2.5 M4）
 - 两处度量样本口径仍有已知偏差：`stats_stale` 取前缀 200 集而非随机样本（任务排序的集上会假阳性，§2.5 M2），`frame_count` 上下限算在跨任务池化分布上（最长任务类别会被判成分布尾部，§2.5 M3）
 - 时序规则只看质心平移，不检测纯旋转（需要位姿/坐标系参考才能判断）
 
@@ -371,7 +371,7 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 4. **代价可控**：流式牺牲了随机访问和“读完即拿 DataFrame”的便利，换来常数级内存；对
    需要反复交互分析的场景仍可先用 DuckDB 聚合，再按需物化小结果。
 
-> **本节的两组测量。** 「清洗让数据变好」这种话最容易自证，所以同一份数据量了两次：
+> 本节的两组测量。「清洗让数据变好」这种话最容易自证，所以同一份数据量了两次：
 > §9 是流水线的真实默认行为（只剔除 `drop`，`review` 原样留在产物里），
 > §10 是把复核队列里那条单帧 ±18 的碰撞跳变人工判为 `drop` 后重跑导出的结果。
 > 两次之差，就是「人工复核回灌」这一步的边际价值。
@@ -587,7 +587,7 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 
 ### 11.6 口径校验：同一份数据，两套答案
 
-这一节第一次跑出来的数字不是上面这些，而是：`max|Δ|∞ = 2.000`（ep0）、**每集**最大跳变的中位数也是 2.000、超过阈值的帧 **1,763**、覆盖**全部 200 个 episode**。
+这一节第一次跑出来的数字是：`max|Δ|∞ = 2.000`（ep0）、每集最大跳变的中位数也是 2.000、超过阈值的帧 1,763、覆盖全部 200 个 episode。
 
 照这个读数，结论应该是「这台机器人 200 条轨迹全都有跳变，平均每条 8.8 次」，而质检规则对同一份数据、同一个阈值只报了 5 个 episode。两个数差 300 倍。
 
@@ -604,9 +604,9 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 
 规则按 `(帧, 维)` 计数得 6，脚本按「帧」计数得 5——ep40 的两处命中共用同一帧。这个差异是两种计数单位，不是判据不一致。
 
-记这一条的理由不是「改了个 bug」，而是：**代理指标必须和规则同口径**。两边各用各的口径时，同一份数据能给出相差 300 倍的结论，而错的那一版在文档里长得完全正常——表格整齐、数字自洽，只有结论是错的。
+记这一条的理由是代理指标必须和规则同口径。两边各用各的口径时，同一份数据能给出相差 300 倍的结论，而错的那一版在文档里长得完全正常——表格整齐、数字自洽，只有结论是错的。
 
-### 11.7 这组数字真正说明了什么
+### 11.7 这组数字说明了什么
 
 把 §10（demo，36 集，注入了一处 ±18 的碰撞尖峰）和本节（真实数据集，1.28 M 帧，5 条边缘命中）放在一起看，会得到一个不太舒服但重要的结论：
 
@@ -626,7 +626,7 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 
 ## 12. 光捕模块泛化验证：chingmu/古典舞 vs LAFAN1 校准表
 
-2026-11-21。目的：把论文 §3.4 的「chingmu 20 集 + 零重叠古典舞 18 集交叉验证，规则没有对特定分布过拟合」从一句话声明落成可复现数字，并回答一个悬置问题——**mad_jump 的 k 在 120Hz 厂商重定向数据上要不要折算**。
+2026-11-21。目的：把论文 §3.4 的「chingmu 20 集 + 零重叠古典舞 18 集交叉验证，规则没有对特定分布过拟合」从一句声明落成可复现数字，并回答一个悬置问题——**mad_jump 的 k 在 120Hz 厂商重定向数据上要不要折算**。
 
 > 2026-12-06 更新：本节与 §12.5 的数字出自 12-03 两次修复之前的规则（mad_jump 为整集 MAD，且没有 MAD 下限）。规则换版后已按同一口径重算，现行数字见 §12.6；下文保留作当时的记录。
 
@@ -650,11 +650,11 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 
 ### 12.3 三个发现
 
-**发现 1**：泛化按类别分化，不是全有全无。dance 类别两个域的报警率几乎重合（33.5 vs 33.6/36.8），平滑类动作的本底报警率对表征域不敏感；jumps 类别呈现 14 倍系统性偏差（3.28 vs 45.29），且随 k 增大差距拉大（k=12 时 770 倍）。含义：LAFAN1 校准表的低动态类别带可以跨域复用，高动态类别的带被原始动捕噪声/冲击动态主导，不能直接套在厂商平滑后的重定向数据上——校准需要分域。这也回答了悬置问题：k 本身不用折算（120Hz 下 dance 落带内），要折算的是高动态类别的本底参考值。
+发现 1：泛化按类别分化，不是全有全无。dance 类别两个域的报警率几乎重合（33.5 vs 33.6/36.8），平滑类动作的本底报警率对表征域不敏感；jumps 类别呈现 14 倍系统性偏差（3.28 vs 45.29），且随 k 增大差距拉大（k=12 时 770 倍）。含义：LAFAN1 校准表的低动态类别带可以跨域复用，高动态类别的带被原始动捕噪声/冲击动态主导，不能直接套在厂商平滑后的重定向数据上——校准需要分域。这也回答了悬置问题：k 本身不用折算（120Hz 下 dance 落带内），要折算的是高动态类别的本底参考值。
 
-**发现 2**：out_below 的方向是好消息不是坏消息。chingmu 跳类集报警率远低于 LAFAN1 jumps 本底，说明厂商重定向管线把原始动捕的冲击抖动平滑掉了——这些集按现行规则几乎零告警，不存在「厂商数据被误杀」的风险。代价是：LAFAN1 校准表对这类数据的 jump 级缺陷检出灵敏度待实验一的全量注入基准回答。
+发现 2：out_below 的方向本身是好消息。chingmu 跳类集报警率远低于 LAFAN1 jumps 本底，说明厂商重定向管线把原始动捕的冲击抖动平滑掉了——这些集按现行规则几乎零告警，不存在「厂商数据被误杀」的风险。代价是：LAFAN1 校准表对这类数据的 jump 级缺陷检出灵敏度待实验一的全量注入基准回答。
 
-**发现 3**：报警率的逐集方差由「双峰通道」驱动——mad_jump 的语义盲区。实测最高集（ep17，135.4‰，Action_Sequences 仓储搬运）归因：该集大部分时间静止，dof 通道 MAD 被压到 5e-4（≈0.03°），搬运段 70° 的正常运动在全集口径下 z 高达 1700、43% 帧被标为「跳变」。原始通道最大帧差仅 0.063 rad（3.6°/帧），不是数据缺陷。mad_jump 的守卫只挡 MAD=0 精确零，「静态为主 + 局部运动」的双峰分布会让正常运动段被整段标为跳变——改进候选（与 joint_limit 170° 边界并列入规则改进清单）：滑动窗口 MAD 或对长 run 降级为「持续运动」标注。
+发现 3：报警率的逐集方差由「双峰通道」驱动，这是 mad_jump 的语义盲区。实测最高集（ep17，135.4‰，Action_Sequences 仓储搬运）归因：该集大部分时间静止，dof 通道 MAD 被压到 5e-4（≈0.03°），搬运段 70° 的正常运动在全集口径下 z 高达 1700、43% 帧被标为「跳变」。原始通道最大帧差仅 0.063 rad（3.6°/帧），不是数据缺陷。mad_jump 的守卫只挡 MAD=0 精确零，「静态为主 + 局部运动」的双峰分布会让正常运动段被整段标为跳变——改进候选（与 joint_limit 170° 边界并列入规则改进清单）：滑动窗口 MAD 或对长 run 降级为「持续运动」标注。
 
 ### 12.4 产物与复现
 
@@ -690,7 +690,7 @@ python tools/benchmark_reader.py --dataset data/stress --n-files 5 --repeat 2
 
 ### 13.3 四条假设的判读
 
-H1（块级缺陷查全 ≥95%）部分成立。duplicate_stamp 全类别 1.0；frame_drop 94.81%，差 0.2 个百分点的漏检**全部集中在 n=2 的最小注入**（2 帧漏检 4/12，n≥3 逐档 100%）——这是规则粒度的诚实边界：60Hz 下 2 帧 = 33ms，落在 timestamp_gaps 的容差边缘。不是类别分化问题，是缺陷幅度问题。
+H1（块级缺陷查全 ≥95%）部分成立。duplicate_stamp 全类别 1.0；frame_drop 94.81%，差 0.2 个百分点的漏检**全部集中在 n=2 的最小注入**（2 帧漏检 4/12，n≥3 逐档 100%）——这是规则粒度的诚实边界：60Hz 下 2 帧 = 33ms，落在 timestamp_gaps 的容差边缘。这是缺陷幅度问题，与类别分化无关。
 
 H2（drift 查全随 k 单调下降）拒绝。drift recall 在全部 k 下恒为 0.9：累积漂移（每帧 0.02-0.06 rad）终会越过任何 k 的阈值，检出与 k 无关。10 例漏检全部是后半段起始的长尾漂移，机制假设是：角度指标（2·acos(w)）有界且缠绕，大幅累积漂移会摊开全集分布、稀释 z（可由单集复注验证）。**这条拒绝修正了「k=6 查全优先」的表述**：在注入幅度（0.02-0.06 rad）范围内，查全与 k 无关；k 的真实权衡是基线 findings 体积（校准表已量化）对**更小幅度漂移**的灵敏度——本次注入未覆盖小漂移区间，留待 v2 注入幅度下探。
 
@@ -727,7 +727,7 @@ H1 不变。frame_drop 的 4 例漏检都是只丢 2 帧的注入，n≥3 的 65
 
 H2 仍然拒绝，但 §13.3 给的机制解释要订正。drift 在四个 k 下都是 0.9，新旧漏检的是同一批 10 例。检出靠的是 `rule_bone_length_drift`：位置漂移把子树的骨长拉长，这条规则没有 k 参数；mad_jump 的输入是关节角通道，不参与。§13.3 说「角度指标有界且缠绕，大幅累积漂移会摊开全集分布、稀释 z」，把两条规则混在了一起。旁证是 3 个 LAFAN1 文件 36 例注入的对照：只用骨架规则命中 33 例，全规则也是 33 例。
 
-这 10 例漏检也不是长尾漂移造成的，而是基准自身的一个口径问题：10 例全部注入在 End Site 关节上。一部分末端骨段在 LAFAN1 里长度为 0（aiming2_subject2 的 32 根末端骨段里有 24 根），注入后前半段仍是 0，整段的中位长度就是 0，骨长规则按相对偏差算不了，跳过了这根骨。直接复现：对 aiming2_subject2 的 `LeftUpLegEnd` 注入漂移，该骨段片尾偏移 12 m，规则没有报它。起始位置早于一半的 End Site 漂移能检出（17/17），因为那时中位数已经是漂移后的长度。普通关节上的 66 例全部检出。
+这 10 例漏检来自基准自身的一个口径问题，与长尾漂移无关：10 例全部注入在 End Site 关节上。一部分末端骨段在 LAFAN1 里长度为 0（aiming2_subject2 的 32 根末端骨段里有 24 根），注入后前半段仍是 0，整段的中位长度就是 0，骨长规则按相对偏差算不了，跳过了这根骨。直接复现：对 aiming2_subject2 的 `LeftUpLegEnd` 注入漂移，该骨段片尾偏移 12 m，规则没有报它。起始位置早于一半的 End Site 漂移能检出（17/17），因为那时中位数已经是漂移后的长度。普通关节上的 66 例全部检出。
 
 还要说明注入的幅度。偏移按「从片头算起的时间」线性增长，不是从注入起点算起，所以起始位置越靠后、片子越长，跳变越大：上面那例按 0.04 m/s 复现，在起始帧（全片 56% 处）一步就是 6.8 m。drift 的查全因此只说明大跳变能检出，小幅慢漂移没有被这次基准覆盖，这一点 §13.3 已经留给了 v2。
 
@@ -747,9 +747,9 @@ H4 要改写。k=10 和 k=12 误报为零；k=6 有 8 条，k=8 有 1 条，全�
 
 §12.2 的 dance 判读基于随集发布的 18 episode。同日补做了**全库 69 集**（`1.14.Dance_and_Performance` 全部源 CSV）的验证：池化报警率 k=6/8/10/12 = **35.77 / 25.23 / 20.47 / 17.31——全部 k 落带内**（LAFAN1 dance 33.52→24.22）。逐集 k=6 分布 0-132.6‰（中位 30.66）：Stationary/Sadness 类近零，Curtain_Call/Medium_Jump 类超百。dance 的泛化结论从「随集 18 集样本」升级为「全库验证」。
 
-**provenance 核验**：18 个容器 episode 与源 CSV 做了逐行值匹配（18/18 唯一子序列、零删行、float32 逐位一致）——**容器是原始透传，未经清洗**；18/69 的筛选标准未知（与 seed0 随机重建不符），不影响值级结论。jumps 对照组（subset）同样为 converter 直转原始数据。
+provenance 核验：18 个容器 episode 与源 CSV 做了逐行值匹配（18/18 唯一子序列、零删行、float32 逐位一致）——容器是原始透传，未经清洗；18/69 的筛选标准未知（与 seed0 随机重建不符），不影响值级结论。jumps 对照组（subset）同样为 converter 直转原始数据。
 
-**两条被抓住的分析错误**（记下防止复发）：①第一版全库统计把逐集「报警率」累加进了 flagged 桶（量纲错误），得出假象 1.34‰，池化必须 Σflagged/Σ(T×J)×1000；②归因时按自造通道名查错了列（dof9 = 索引 16 而非 9），差点把「双峰 MAD 放大」误判成「数据巨刺」。两条都是脱离 main.py 的临时脚本犯错——**实验脚本与主代码同等需要口径审查**。
+两条被抓住的分析错误（记下防止复发）：①第一版全库统计把逐集「报警率」累加进了 flagged 桶（量纲错误），得出假象 1.34‰，池化必须 Σflagged/Σ(T×J)×1000；②归因时按自造通道名查错了列（dof9 = 索引 16 而非 9），差点把「双峰 MAD 放大」误判成「数据巨刺」。两条都是脱离 main.py 的临时脚本犯错——**实验脚本与主代码同等需要口径审查**。
 
 ### 12.6 换规则后重算（2026-12-06）
 
@@ -785,9 +785,9 @@ subset 里其余类别（k=6）：Crawling 0.67、Weight_Carrying 0.00、Action_
 
 ## 14. B+ 等量对照：数据量 vs 数据内容（2026-11-29）
 
-**问题**：A（最小修复，157 块 / 81,229 帧）比 B′（完整清洗，106 集 / 55,632 帧）多 45.9% 的帧。A 胜不能直接归因到「脏数据有信号」。
+问题：A（最小修复，157 块 / 81,229 帧）比 B′（完整清洗，106 集 / 55,632 帧）多 45.9% 的帧。A 胜不能直接归因到「脏数据有信号」。
 
-**B+ 臂**：106 个好集 + 51 块好集重复采样 = 157 块 / 81,229 帧，与 A 完全等量；唯一变量是那 51 块是「重复的好数据」而非「脏块」。构建用硬链接，零视频拷贝（`evaluation/kaggle_ab/build_bplus.py`）；训练 10000 步 ≈0.99 epoch（`train_bplus.py`），与 A 同参同 seed。
+B+ 臂：106 个好集 + 51 块好集重复采样 = 157 块 / 81,229 帧，与 A 完全等量；唯一变量是那 51 块是「重复的好数据」而非「脏块」。构建用硬链接，零视频拷贝（`evaluation/kaggle_ab/build_bplus.py`）；训练 10000 步 ≈0.99 epoch（`train_bplus.py`），与 A 同参同 seed。
 
 | 对比 | 差值 | SE | t | 判读 |
 |---|---:|---:|---:|---|
@@ -798,17 +798,17 @@ subset 里其余类别（k=6）：Crawling 0.67、Weight_Carrying 0.00、Action_
 
 > 口径说明：上表为 B+ 同批三臂评测（320 窗）的结果；主实验里 A 与 B′ 单独配对为 −0.02094（t=−5.45，§4.4 论文口径），两者差异来自评测批次/配对口径，结论方向一致。
 
-**结论**：B+ ≈ B′，数据量解释不成立；A 的优势约 95.9% 来自那 29 个「脏」集携带的独有信息。集级 cluster-robust 口径仍显著但余量变小，引用时需主动说明。复现产物：`artifacts/exports/bplus_out/eval_bplus_results.json`，出图 `make_bplus_figures.py`（5 张）。
+结论：B+ ≈ B′，数据量解释不成立；A 的优势约 95.9% 来自那 29 个「脏」集携带的独有信息。集级 cluster-robust 口径仍显著但余量变小，引用时需主动说明。复现产物：`artifacts/exports/bplus_out/eval_bplus_results.json`，出图 `make_bplus_figures.py`（5 张）。
 
 ---
 
 ## 15. 空间规则跨域实测：foot_skating 在真实 LAFAN1 上阈值迁移失败（2026-11-30）
 
-**问题**：Tier 3 的三条空间规则（`compute_foot_contact` / `rule_foot_skating` / `rule_flight_phase`）此前只在合成干净 clip 与手工夹具上验证过，从未在真实底片上量过误报；§13 的注入基准把空间规则排除在外，而这个排除一直缺一个数字依据。
+问题：Tier 3 的三条空间规则（`compute_foot_contact` / `rule_foot_skating` / `rule_flight_phase`）此前只在合成干净 clip 与手工夹具上验证过，从未在真实底片上量过误报；§13 的注入基准把空间规则排除在外，而这个排除一直缺一个数字依据。
 
-**口径**：LAFAN1 原始 BVH（`data/external/lafan1_resolved/extracted/bvh`），`scale=0.01`、`up_axis=y`、60fps（实测 59.9988）；足端锚点 `LeftToeBase/RightToeBase`；`rule_foot_skating` 其余参数取默认（`speed_max=0.4`）；walk 取 subject1 的 4 段（合计 54,600 帧），run/sprint 各 1 段作对照。
+口径：LAFAN1 原始 BVH（`data/external/lafan1_resolved/extracted/bvh`），`scale=0.01`、`up_axis=y`、60fps（实测 59.9988）；足端锚点 `LeftToeBase/RightToeBase`；`rule_foot_skating` 其余参数取默认（`speed_max=0.4`）；walk 取 subject1 的 4 段（合计 54,600 帧），run/sprint 各 1 段作对照。
 
-**结果**（告警帧占比 / 告警段数）：
+结果（告警帧占比 / 告警段数）：
 
 | 底片 | 帧数 | h_max=0.05（现行默认） | h_max=0.03 | h_max=0.02 |
 |---|---|---|---|---|
@@ -819,23 +819,23 @@ subset 里其余类别（k=6）：Crawling 0.67、Weight_Carrying 0.00、Action_
 | run1_subject2 | 14,269 | 17.94% / 1,031 | — | — |
 | sprint1_subject2 | 16,387 | 20.99% / 879 | — | — |
 
-**根因（两条，均可复现）**：
+根因（两条，均可复现）：
 
-1. **接触掩码把摆动相吞进来了。** walk1_subject1 左脚在 `h_max=0.05` 下判「着地」12,744 帧，其水平速度 p90 = 1.364 m/s；同一只脚在 `|h| < 0.02` 的帧里速度 p50 = 0.006 m/s——真正踩地的帧很干净，问题出在 0.02~0.05 这段窗口里脚已经抬起来。
-2. **地面参考取全片逐足最小值**，而这段底片 261 秒、含多个 take，脚尖离地高度 p50 = 0.029 m；`h_max=0.05` 相当于把中位高度以上的整个摆动期都算成地面。
+1. 接触掩码把摆动相吞进来了。walk1_subject1 左脚在 `h_max=0.05` 下判「着地」12,744 帧，其水平速度 p90 = 1.364 m/s；同一只脚在 `|h| < 0.02` 的帧里速度 p50 = 0.006 m/s——真正踩地的帧很干净，问题出在 0.02~0.05 这段窗口里脚已经抬起来。
+2. 地面参考取全片逐足最小值，而这段底片 261 秒、含多个 take，脚尖离地高度 p50 = 0.029 m；`h_max=0.05` 相当于把中位高度以上的整个摆动期都算成地面。
 
 对照：`|h| < 0.01` 时 `speed > 0.4` 的帧占比 0.0% / 0.4%（左/右），`|h| < 0.02` 为 0.2% / 1.4%，`|h| < 0.05` 为 15.6% / 18.5%——误报几乎全部来自 0.02→0.05 这一段。
 
-**判读**：
+判读：
 
 - 现行默认 `h_max=0.05` 是按 30fps 合成 clip 调的，跨到 60fps 真实底片上误报 19–34%，**不可用**；
 - 收紧到 0.02 后降到 0.4–2.5%，但在 160–260 秒的长 take 上仍是每 2–10 秒一段告警，剩余部分未逐段核验，**不能当 precision 引用**；
 - 这为 §13「空间规则不进基准」补上了理由：在错误的接触掩码上做接触类注入基准，得到的 recall 是自证——合成 clip 注入 0.6 m 横滑必然检出，而真实底片同时有 20% 帧误报；
 - 锚点同样影响结论：用 `LeftFoot/RightFoot`（踝原点，离地约 0.06 m）时 `h_max=0.05` 反而判出 75%+ 接触率，踝原点不适合做接触锚点，应使用 toe。
 
-**边界（这段不能删）**：本节只做测量与归因，**规则未改**：`h_max` 默认值仍是 0.05，tier3 测试与断言未动，`benchmark.py` 口径未动。修法候选（未实施）：接触检测改为局部滚动窗口地面参考（或按步态分段取地面）、`h_max` 按 fps 与动作类别分档；改动会触及 `test_gait_unit_tier3.py` 的断言，需要单独一轮 + 前后对比数字。
+边界（这段不能删）：本节只做测量与归因，规则未改：`h_max` 默认值仍是 0.05，tier3 测试与断言未动，`benchmark.py` 口径未动。修法候选（未实施）：接触检测改为局部滚动窗口地面参考（或按步态分段取地面）、`h_max` 按 fps 与动作类别分档；改动会触及 `test_gait_unit_tier3.py` 的断言，需要单独一轮 + 前后对比数字。
 
-**复现**（无仓库改动）：
+复现（无仓库改动）：
 
 ```python
 from verticals.gait_unit.adapters import parse_bvh

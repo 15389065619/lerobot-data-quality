@@ -2,9 +2,9 @@
 
 选型时经常会被问到：已经有 LeRobot 官方工具、ROS 工具链、开源质检工具和商业数据平台，为什么还要这一层？
 
-现有工具大致分两类：搬运类（load / convert / delete / repackage）和巡检类（check / score / gate）。本项目在巡检类的基础上多做一步：把判不准的样本变成可裁决的队列，把裁决结果变成可复用、可审计、可导出的处置记录（diagnose → review → override → export）。差异在处置闭环，不在检查项数量。
+现有工具大致分两类：搬运类（load / convert / delete / repackage）和巡检类（check / score / gate）。本项目在巡检类的基础上多做一步：把判不准的样本变成可裁决的队列，裁决结果落成可复用、可审计、可导出的处置记录（diagnose → review → override → export）。差异在处置闭环。
 
-需要先说清楚：在检查项覆盖上，开源社区已有比本项目更全的实现（见下节 `lerobot-doctor` / DataDoctor）。本项目的规则不构成差异化优势，它的作用是把巡检结果接进一条可审计的处置链路。如果只需要一次性的体检报告，用 `lerobot-doctor` 更省事。
+在检查项覆盖上，开源社区已有比本项目更全的实现（见下节 `lerobot-doctor` / DataDoctor）。本项目的规则不构成差异化优势，它的作用是把巡检结果接进一条可审计的处置链路。如果只需要一次性的体检报告，用 `lerobot-doctor` 更省事。
 
 ## 同生态质检工具
 
@@ -21,7 +21,7 @@ DataDoctor 还提供 `fix`（自动修复，带备份）、`trim`（裁首尾空
 
 这些功能本项目没有，也不打算补。`gate` 属于训练侧契约，`merge-check` 属于数据集编排，都超出单数据集质量治理的边界。
 
-商业平台不在逐项对照之列。Foxglove Data Search & Curation（2026-04 上线）、Encord、Roboto 解决的是采集、索引、检索、标注的规模化问题，能力更强，但需要接入采集链路、按席位付费，目标不是拿一个离线数据集做一次性治理。把它们放进表格对比检查项，等于拿两种不同的东西比大小。
+商业平台不在逐项对照之列。Foxglove Data Search & Curation（2026-04 上线）、Encord、Roboto 解决的是采集、索引、检索、标注的规模化问题，能力更强，但需要接入采集链路、按席位付费，目标不是拿一个离线数据集做一次性治理。把它们放进同一张表格比检查项没有意义。
 
 ### 逐项对照
 
@@ -65,7 +65,7 @@ DataDoctor 还提供 `fix`（自动修复，带备份）、`trim`（裁首尾空
 
 ### 三条实质差异
 
-1. 自动判定还是分派给人。DataDoctor 的目标是给出 PASS/FAIL 并接进 CI，它必须自己下结论。本项目承认部分样本（`action_jump` 超阈 1.0–1.5 倍这类）在规则层面判不了，于是把它们放进 review 档并生成可裁决的队列。这不是更聪明，是承认边界：规则能判的判，判不了的写成问题交给人。实测在 demo 集上，13 处注入若一刀切要删 12 处，分级处置只删 7 处。
+1. 自动判定还是分派给人。DataDoctor 的目标是给出 PASS/FAIL 并接进 CI，它必须自己下结论。本项目承认部分样本（`action_jump` 超阈 1.0–1.5 倍这类）在规则层面判不了，于是把它们放进 review 档并生成可裁决的队列。这是承认边界：规则能判的判，判不了的写成问题交给人。实测在 demo 集上，13 处注入若一刀切要删 12 处，分级处置只删 7 处。
 
 2. 就地修复还是源不可变。`fix` / `trim` 原地改写数据集本身（备份仅含 `meta/`），适合「这份数据就是我的，改完继续用」。本项目按源只读、产物独立处理，适合「数据是别人给的，我要留证据说明改了什么」。两者都对，取决于你是否需要事后回答「原始长什么样」。
 
@@ -86,13 +86,13 @@ DataDoctor 还提供 `fix`（自动修复，带备份）、`trim`（裁首尾空
 | 5 | 部分模式下被跳过的检查如何呈现 | 记为 PASS，且默认（非 verbose）视图不打印该消息，用户只看到 `[PASS] Metadata` | `metadata.py:81-83`、`report.py:116`（PASS 消息在非 verbose 时被跳过） |
 | 6 | 独立导出干净数据集 | 无。全仓唯一一处 `copytree` 就是第 3 条那个只含 meta 的备份 | `grep copytree` → `fix.py:49` 单处 |
 
-据此修正上表两处措辞：人工裁决回灌和增量重检都不是「公开 README 未提及」，而是源码里没有这个设计。
+据此修正上表两处措辞：人工裁决回灌和增量重检在源码里都没有对应设计。
 
 有两点需要说明，否则会变成踩竞品。
 
-第 5 条不是缺陷，是取舍。`--max-episodes` 是用户主动抽样，把抽样下无法判断的项记 PASS 对 CI gate 是合理的，否则每次抽样都 FAIL。真正的差异在用途：它的报告是 gate 的输入，抽样 PASS 可以接受；本项目的报告要当结论用，所以覆盖不足时必须拒绝导出。这一条保留自己的做法，但不认为对方错了。
+第 5 条是取舍，不算缺陷。`--max-episodes` 是用户主动抽样，把抽样下无法判断的项记 PASS 对 CI gate 是合理的，否则每次抽样都 FAIL。差异在用途：它的报告是 gate 的输入，抽样 PASS 可以接受；本项目的报告要当结论用，所以覆盖不足时必须拒绝导出。这一条保留自己的做法，但不认为对方错了。
 
-第 3 条值得提醒。备份只含 `meta/`，而 `fix` 的 `reindex` / `timestamps` / `nan` 三类修复都直接重写 `data/*.parquet`。也就是说，如果误用 `fix` 改坏了数值，`*_backup` 目录里没有原始数据可回滚。这不是设计缺陷（有 `--dry-run` 可以先预览），但 README 只写 "creates backup"，容易被读成全量备份。
+第 3 条要留意。备份只含 `meta/`，而 `fix` 的 `reindex` / `timestamps` / `nan` 三类修复都直接重写 `data/*.parquet`。误用 `fix` 改坏数值时，`*_backup` 目录里没有原始数据可回滚。设计上留了 `--dry-run` 可以先预览，但 README 只写 "creates backup"，容易被读成全量备份。
 
 复现方式不需要访问 GitHub，PyPI 即可：
 
@@ -114,7 +114,7 @@ sed -n '114,118p' src/lerobot_doctor/report.py             # 非 verbose 下 PAS
 
 `lerobot-doctor`（jashshah999）不是官方工具，也不依赖 `lerobot` 包。官方的质检分散在三处：写侧（`record` 的 `validate_frame`、`finalize()` 强制收敛）、读侧加载器（刻意宽松）、官方 CLI（`lerobot-edit-dataset` 只删不修）。v3 文档第一段写明设计目标是 "decoupling storage from the user API"，读侧信任元数据、软失败，严谨性被前置到生产者。
 
-所以比较的正确姿势是：官方读侧不是标准答案，本项目补的是它不查的洞。
+所以比较前先把口径定下来：官方读侧不是标准答案，本项目补的是它不查的洞。
 
 ### 官方读侧查什么
 
@@ -135,21 +135,21 @@ sed -n '114,118p' src/lerobot_doctor/report.py             # 非 verbose 下 PAS
 
 | 契约点 | 官方读侧 | `lerobot-doctor` | 本项目 |
 |---|---|---|---|
-| `info.json` 必填字段 + `fps > 0` | ✓（仅此） | ✓ | 读，缺字段走兜底（见 G3） |
-| `index` 全局唯一且起点等于前序累计行数（v3）；集内连续（v2，按版本分支） | ✗（重复键在 `_build_index_mapping` 处塌缩，是官方自身隐患） | 部分（temporal 查 broken index） | ✓ 独有，`schema.py:166` |
-| `total_episodes` / `total_frames` 对账 | ✗ | ✓ | ✓ `schema.py:245`，超 1% 升 error |
-| `splits` 区间长度 == `total_episodes` | ✗ | ✗ | ✓ 独有，`schema.py:224` |
-| 时间戳单调 / 与 fps 一致 | ✓（`tolerance_s` 参数化） | ✓ | ✓（`step_tolerance_ratio` 0.25） |
-| `features` 声明 dtype / shape 与实际是否一致 | 仅保证结构存在，不验值 | ✓（跨数据集 `consistency`） | ✗ 缺口 G1 |
-| `total_tasks` / `total_videos` / `total_chunks` 对账 | ✗ | 部分（tasks.parquet 相关） | ✗ 缺口 G2 |
-| chunks 布局不变量（chunk / file 编号） | 写侧有 rollover 规则，读侧不查 | 部分（portability） | ✗ 缺口 G3 |
-| 去重 / 跨 split 泄漏 | ✗ | ✓ `identity`（SHA-256 全列签名 + 泄漏判 FAIL） | 近似：`duplicate_episode`，按 episode 判 |
-| URDF 物理限位 | ✗ | ✓ `kinematics` | ✗（刻意，无外部真值） |
-| 黑屏 / 点云 8 条 / 自适应阈值 | ✗ | 视频部分，无黑屏、无点云 | ✓ 独有 |
+| `info.json` 必填字段 + `fps > 0` | 有（仅此） | 有 | 读，缺字段走兜底（见 G3） |
+| `index` 全局唯一且起点等于前序累计行数（v3）；集内连续（v2，按版本分支） | 无（重复键在 `_build_index_mapping` 处塌缩，是官方自身隐患） | 部分（temporal 查 broken index） | 有，本项目独有，`schema.py:166` |
+| `total_episodes` / `total_frames` 对账 | 无 | 有 | 有，`schema.py:245`，超 1% 升 error |
+| `splits` 区间长度 == `total_episodes` | 无 | 无 | 有，本项目独有，`schema.py:224` |
+| 时间戳单调 / 与 fps 一致 | 有（`tolerance_s` 参数化） | 有 | 有（`step_tolerance_ratio` 0.25） |
+| `features` 声明 dtype / shape 与实际是否一致 | 仅保证结构存在，不验值 | 有（跨数据集 `consistency`） | 无，缺口 G1 |
+| `total_tasks` / `total_videos` / `total_chunks` 对账 | 无 | 部分（tasks.parquet 相关） | 无，缺口 G2 |
+| chunks 布局不变量（chunk / file 编号） | 写侧有 rollover 规则，读侧不查 | 部分（portability） | 无，缺口 G3 |
+| 去重 / 跨 split 泄漏 | 无 | 有 `identity`（SHA-256 全列签名 + 泄漏判 FAIL） | 近似：`duplicate_episode`，按 episode 判 |
+| URDF 物理限位 | 无 | 有 `kinematics` | 无（刻意，无外部真值） |
+| 黑屏 / 点云 8 条 / 自适应阈值 | 无 | 视频部分，无黑屏、无点云 | 有，本项目独有 |
 
 ### 结论
 
-契约面上，本项目不是「达不到官方严谨度」。上表前三条硬契约（index 语义、splits 长度、两级对账）官方读侧根本不查，本项目是在补洞，不是追标准。官方的严谨在写侧和 v2 时代，v3 读侧是刻意宽松。
+契约面上，本项目不存在「达不到官方严谨度」的问题。上表前三条硬契约（index 语义、splits 长度、两级对账）官方读侧根本不查，本项目在这里补洞。官方的严谨在写侧和 v2 时代，v3 读侧是刻意宽松。
 
 但确实有三个缺口，按优先级排列：
 
@@ -163,7 +163,7 @@ G1 需要先在本地数据集上跑一遍统计误报率，再决定严重级�
 
 ### 规则层缺口（2026-11-17 复测新增，当日修复）
 
-来源：从 hf-mirror.com 新拉取 `lerobot/tokyo_u_lsmo`（24 MB / v3.0 / 50 集 / 11925 帧 / fps=5 / `robot_type` 未声明）全量复测，契约检查 0 违反，判定结果 24 review（health=severe）——问题不在契约层而在规则/阈值层；0 剔除、0 修复，全部转人工（数据见 [EVAL.md §2.6](EVAL.md)）。
+来源：从 hf-mirror.com 新拉取 `lerobot/tokyo_u_lsmo`（24 MB / v3.0 / 50 集 / 11925 帧 / fps=5 / `robot_type` 未声明）全量复测，契约检查 0 违反，判定结果 24 review（health=severe）——问题出在规则/阈值层；0 剔除、0 修复，全部转人工（数据见 [EVAL.md §2.6](EVAL.md)）。
 
 > 归因修正：初版（8451913）把 G5 归因为「规则不识别 ±π 卷绕」。评审用原始 parquet
 > 逐帧核对后修正：state 侧卷绕属实（端点精确贴 ±π），但 action 侧的 ±2π 脉冲
@@ -246,12 +246,12 @@ rosbag2 录制 / any4lerobot 转换（AgiBot / OpenX / LIBERO / RoboMIND → LeR
 
 接入实测的两条补充结论（2026-11-17 评审后补记）：
 
-1. **score 出线建议与本项目红线直接冲突**：`doctor_score.json` 的 `recommended_drops = [10, 48]`，恰是两个 ±π 卷绕集——卷绕是表示等价、数据自洽，按 doctor 建议执行就是删数据。这比「13 集命中多为噪声」更能说明为什么修复权不能外放。
+1. score 出线建议与本项目红线直接冲突：`doctor_score.json` 的 `recommended_drops = [10, 48]`，恰是两个 ±π 卷绕集——卷绕是表示等价、数据自洽，按 doctor 建议执行就是删数据。这比「13 集命中多为噪声」更能说明为什么修复权不能外放。
 2. 「13 集为噪声」依赖故障定义，须与「doctor 报了 13 集」分开表述。严格的对照实验需先给 50 集打标签（ok / truncated / wrap / action_spike / zero_var），按检查项算 precision/recall；当前材料支撑「能力对照 + 源码级机制复算」，升级为正式 P/R 表是待办。
 
 实测踩到的接入成本：
 
-- any4lerobot 转换器：要求 **Python ≥ 3.12** + 官方 lerobot 包源码安装（torch 系）+ `lerobot[dataset]` extra（README 未写，首跑即 ImportError）；**就地转换**（`rmtree/move` 原目录，必须副本操作）；`--push-to-hub` 默认 `true`，本地转换也必须显式关掉。
+- any4lerobot 转换器：要求 **Python ≥ 3.12** + 官方 lerobot 包源码安装（torch 系）+ `lerobot[dataset]` extra（README 未写，首跑即 ImportError）；就地转换（`rmtree/move` 原目录，必须副本操作）；`--push-to-hub` 默认 `true`，本地转换也必须显式关掉。
 - lerobot-doctor：Windows 下路径必须用正斜杠，反斜杠会被误判成 HF repo_id。
 - doctor 的跨维 mean 稀释与本项目的「证据合并取 min」互为反面教材：同一处 2π 卷绕，本项目 `state_jump` 直接命中，doctor 的 jump 检查以 5.72 < 8 放过。
 
